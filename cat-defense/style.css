@@ -1,0 +1,75 @@
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;background:#0b1020;overflow:hidden;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#stage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden;background:#0b1020}
+#game{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hud{position:absolute;inset:0;pointer-events:none;font-size:14px;color:#fff}
+.row{position:absolute;left:0;right:0;display:flex;align-items:center}
+.top{top:8px;justify-content:space-between;padding:0 10px}
+.bottom{bottom:8px;justify-content:flex-end;padding:0 10px}
+.col{display:flex;gap:8px;align-items:center}
+.col.right button{pointer-events:auto}
+.chip{background:rgba(10,16,32,.72);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:5px 12px;font-weight:700;letter-spacing:.5px;backdrop-filter:blur(4px);display:flex;align-items:center;gap:6px;pointer-events:none}
+.wave{color:#ffd76e}
+.coin{color:#fff}
+.coinDot{width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6c8,#f4c430 60%,#a8790f);box-shadow:0 0 6px #f4c43088}
+.iconBtn{width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(10,16,32,.72);color:#fff;font-size:18px;cursor:pointer}
+.iconBtn:active{transform:scale(.92)}
+
+/* 基地血条 */
+.basebar{position:absolute;left:10px;top:52px;width:44%;height:12px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.18);border-radius:8px;overflow:hidden}
+#baseBarFill{height:100%;width:100%;background:linear-gradient(90deg,#57d163,#a6f588);transition:width .25s}
+#baseBarText{position:absolute;left:0;right:0;top:-2px;text-align:center;font-size:9px;line-height:14px;color:#eafbe4;text-shadow:0 1px 2px #000}
+
+.rewardTip{position:absolute;top:76px;left:12px;font-size:12px;color:#ffd76e;font-weight:700;opacity:0;transition:opacity .3s}
+.hintTip{position:absolute;bottom:96px;left:50%;transform:translateX(-50%);font-size:13px;color:#fff;background:rgba(10,16,32,.6);padding:6px 14px;border-radius:12px;animation:hintPulse 1.6s infinite}
+@keyframes hintPulse{0%,100%{opacity:.55}50%{opacity:1}}
+
+/* 商店 */
+#shopCol{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.shopTab,.shopTab2{pointer-events:auto;background:rgba(10,16,32,.78);border:1px solid rgba(255,255,255,.18);color:#ffd76e;font-weight:700;border-radius:10px;padding:8px 16px;cursor:pointer;font-size:14px}
+.shopTab2{color:#9fd0ff}
+.shopTab:active,.shopTab2:active{transform:scale(.94)}
+#shopPanel{display:none;flex-direction:column;gap:6px;width:210px;background:rgba(8,12,26,.9);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:10px}
+#shopPanel.open{display:flex}
+.shopTitle{font-size:12px;color:#8fa2c8;font-weight:700;margin-bottom:2px}
+.shopItem{pointer-events:auto;display:flex;justify-content:space-between;align-items:center;gap:6px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:#fff;font-size:12px;font-weight:600;border-radius:10px;padding:8px 10px;cursor:pointer}
+.shopItem:active{background:rgba(255,255,255,.14)}
+.shopItem.off{opacity:.45}
+.shopItem .lv{color:#ffd76e;font-weight:800}
+.shopItem .cost{color:#9fd0ff;font-weight:700}
+
+/* 弹窗 */
+.mask{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(4,8,18,.72);pointer-events:auto;z-index:20}
+.mask.hidden{display:none}
+#codexBox,#overBox,#startBox{background:linear-gradient(180deg,#141d38,#0d1428);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:22px 26px;max-width:78%;text-align:center;box-shadow:0 14px 40px #0009}
+.codexTitle{font-size:18px;font-weight:800;color:#ffd76e;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+.codexTitle button{background:none;border:none;color:#8fa2c8;font-size:18px;cursor:pointer}
+#codexList{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.codexRow{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px}
+.codexRow .sw{width:14px;height:14px;border-radius:3px;flex:none}
+.codexRow .nm{font-size:13px;font-weight:700}
+.codexRow .ct{font-size:11px;color:#9fb0d0}
+.codexRow.dim .nm,.codexRow.dim .ct{opacity:.35}
+.codexCell{display:flex;flex-direction:column;align-items:center;gap:2px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px 6px;min-width:0}
+.codexCell .nm{font-size:11px;font-weight:700;text-align:center}
+.codexCell .ct{font-size:10px;color:#9fb0d0}
+.codexCell.dim .nm,.codexCell.dim .ct{opacity:.35}
+#offlineBox{background:linear-gradient(180deg,#141d38,#0d1428);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:22px 26px;max-width:78%;text-align:center;box-shadow:0 14px 40px #0009}
+.codexBest{margin-top:14px;font-size:13px;color:#9fd0ff}
+#overTitle{font-size:26px;font-weight:900;color:#ff6b6b;margin-bottom:6px}
+#overBox.win #overTitle{color:#7dffa8}
+#overSub{font-size:14px;color:#9fb0d0;margin-bottom:18px}
+.bigBtn{display:block;width:100%;border:none;border-radius:12px;padding:13px;font-size:16px;font-weight:800;cursor:pointer;margin-top:10px;color:#fff;background:linear-gradient(90deg,#2f6bff,#4f8cff)}
+.bigBtn.ad{background:linear-gradient(90deg,#ff9d2f,#ffc14d);color:#2a1a05}
+.bigBtn.start{background:linear-gradient(90deg,#1fd08a,#3ee6a6);color:#04241a}
+.bigBtn:active{transform:scale(.97)}
+.logo{font-size:40px;font-weight:900;background:linear-gradient(90deg,#ffd76e,#ff9d2f);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:2px}
+.sub3d{font-size:14px;color:#9fd0ff;font-weight:700;margin:4px 0 14px}
+.tip{font-size:13px;color:#c8d4ef;margin-bottom:16px;line-height:1.6}
+.tiny{font-size:10px;color:#5c6b8c;margin-top:12px}
+
+/* 广告浮层 + toast */
+#adBanner{position:absolute;top:72px;left:50%;transform:translateX(-50%);background:rgba(255,157,47,.94);color:#2a1a05;font-weight:800;font-size:13px;padding:8px 18px;border-radius:20px;z-index:30;pointer-events:none;box-shadow:0 6px 18px #ff9d2f55}
+#adBanner.hidden{display:none}
+#toast{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);background:rgba(8,12,26,.92);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:14px;font-weight:700;padding:12px 20px;border-radius:14px;z-index:40;pointer-events:none}
+#toast.hidden{display:none}
