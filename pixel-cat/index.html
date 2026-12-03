@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>像素猫 · 打碎像素画</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { background:#f7ead9; font-family:"PingFang SC","Microsoft YaHei",sans-serif; color:#4a3428; }
+  #wrap { max-width:480px; margin:0 auto; padding:8px 10px 20px; display:flex; flex-direction:column; align-items:center; }
+  header { width:100%; display:flex; align-items:center; justify-content:space-between; padding:6px 2px 8px; }
+  header h1 { font-size:22px; letter-spacing:1px; }
+  header h1 .paw { color:#e07f2e; }
+  .coins { background:#fff8ee; border:2px solid #e8c890; border-radius:999px; padding:4px 12px; font-weight:700; font-size:15px; }
+  #topbar { width:100%; display:flex; gap:8px; align-items:center; justify-content:space-between; margin-bottom:8px; }
+  #lvlName { font-size:15px; font-weight:700; }
+  #lvlStars { color:#f0a13c; font-size:15px; letter-spacing:2px; }
+  .btn { border:2px solid #d9a45b; background:#fff8ee; color:#6b4423; border-radius:12px; padding:7px 12px; font-size:14px; font-weight:700; cursor:pointer; }
+  .btn:active { transform:scale(.96); }
+  .btn.primary { background:#f59e42; border-color:#d97f26; color:#fff; }
+  .btn.ad { background:#eaf6ff; border-color:#7ec3e8; color:#22608a; }
+  .btn:disabled { opacity:.45; cursor:default; }
+  #stage { position:relative; width:100%; }
+  canvas { display:block; width:100%; background:linear-gradient(#fdf6ec,#fbeed3); border:2px solid #e8c890; border-radius:16px; touch-action:manipulation; }
+  #controls { width:100%; display:flex; gap:8px; margin-top:10px; }
+  #controls .btn { flex:1; }
+  #hint { margin-top:8px; font-size:12.5px; color:#97754f; text-align:center; min-height:16px; }
+  .overlay { position:absolute; inset:0; background:rgba(74,52,40,.55); display:none; align-items:center; justify-content:center; border-radius:16px; z-index:5; }
+  .overlay.show { display:flex; }
+  .panel { background:#fffaf2; border-radius:16px; padding:18px 16px; width:86%; max-height:92%; overflow-y:auto; text-align:center; box-shadow:0 8px 30px rgba(0,0,0,.25); }
+  .panel h2 { font-size:19px; margin-bottom:8px; }
+  .panel p { font-size:14px; line-height:1.55; margin-bottom:10px; }
+  .panel .row { display:flex; gap:8px; margin-top:10px; }
+  .panel .row .btn { flex:1; }
+  .lvlgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:6px; }
+  .lvlcell { border:2px solid #e8c890; border-radius:12px; padding:10px 4px; cursor:pointer; background:#fff; }
+  .lvlcell.lock { opacity:.45; cursor:default; }
+  .lvlcell .nm { font-weight:700; font-size:14px; }
+  .lvlcell .st { color:#f0a13c; font-size:13px; letter-spacing:1px; }
+  .galgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:6px; }
+  .galcell { border:2px solid #e8c890; border-radius:12px; padding:6px; background:#fff; }
+  .galcell.lock { opacity:.45; }
+  .galcell canvas { border:none; border-radius:6px; background:#fdf6ec; }
+  .galcell .nm { font-size:12.5px; font-weight:700; margin-top:4px; }
+  #adPanel .spinner { width:44px; height:44px; margin:10px auto; border:5px solid #cfe8f7; border-top-color:#54a3cf; border-radius:50%; animation:spin 1s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .bigstars { font-size:30px; color:#f0a13c; letter-spacing:6px; margin:4px 0; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <h1><span class="paw">🐾</span> 像素猫</h1>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <div class="coins">🪙 <span id="coinNum">0</span></div>
+      <button class="btn" id="musicBtn" title="音乐开关">🎵</button>
+    </div>
+  </header>
+  <div id="topbar">
+    <div>
+      <span id="lvlName">第 1 关</span>
+      <span id="lvlStars"></span>
+    </div>
+    <div style="display:flex;gap:6px;">
+      <button class="btn" id="levelsBtn">关卡</button>
+      <button class="btn" id="galleryBtn">图鉴</button>
+      <button class="btn" id="restartBtn">重开</button>
+    </div>
+  </div>
+  <div id="stage">
+    <canvas id="cv" width="420" height="640"></canvas>
+
+    <div class="overlay" id="winOverlay">
+      <div class="panel">
+        <h2>🎉 过关啦！</h2>
+        <div class="bigstars" id="winStars">★★★</div>
+        <p id="winText"></p>
+        <div class="row">
+          <button class="btn ad" id="doubleBtn" data-ad-slot="double">📺 双倍金币</button>
+          <button class="btn primary" id="nextBtn">下一关</button>
+        </div>
+        <div class="row">
+          <button class="btn" id="winLevelsBtn">选关</button>
+          <button class="btn" id="winReplayBtn">再玩一次</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay" id="deadOverlay">
+      <div class="panel">
+        <h2>😿 卡住啦！</h2>
+        <p>传送带满了，炮台都打不到露出来的颜色。<br>看个小广告，就能把一门打不到的炮挪回待选区！</p>
+        <div class="row">
+          <button class="btn ad" id="rescueBtn" data-ad-slot="rescue">📺 广告救援</button>
+          <button class="btn" id="deadRestartBtn">重新开始</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay" id="levelsOverlay">
+      <div class="panel">
+        <h2>选择关卡</h2>
+        <div class="lvlgrid" id="lvlGrid"></div>
+        <div class="row"><button class="btn primary" id="levelsClose">返回</button></div>
+      </div>
+    </div>
+
+    <div class="overlay" id="galleryOverlay">
+      <div class="panel">
+        <h2>🐱 像素图鉴</h2>
+        <p>通关的像素画会收进图鉴，点亮全部 6 幅吧！</p>
+        <div class="galgrid" id="galGrid"></div>
+        <div class="row"><button class="btn primary" id="galleryClose">返回</button></div>
+      </div>
+    </div>
+
+    <div class="overlay" id="adOverlay">
+      <div class="panel" id="adPanel" data-ad-slot="">
+        <h2>📺 广告播放中</h2>
+        <div class="spinner"></div>
+        <p>模拟广告 · <span id="adCount">3</span> 秒后继续…</p>
+      </div>
+    </div>
+  </div>
+  <div id="controls">
+    <button class="btn ad" id="shuffleBtn" data-ad-slot="shuffle">📺 重排炮台</button>
+    <button class="btn ad" id="rescueBtn2" data-ad-slot="rescue">📺 救援挪炮</button>
+  </div>
+  <div id="hint">点下方待选炮台，把它送上传送带 · 炮只打同色且露在外层的方块</div>
+</div>
+
+<script>
+"use strict";
+/* ================= 像素猫 · Pixel Cat ================= */
+const PAL = {
+  O:{main:'#f59e42',dark:'#cf7a22',light:'#ffc078'},
+  P:{main:'#f6a8bd',dark:'#dd7f9b',light:'#ffd0dd'},
+  W:{main:'#fdf3e0',dark:'#e3cda3',light:'#fffaf0'},
+  K:{main:'#4a4450',dark:'#2f2b34',light:'#6e6775'},
+  S:{main:'#b9cdd8',dark:'#8aa3b4',light:'#dcebf3'},
+  G:{main:'#9aa5b1',dark:'#74808d',light:'#c3ccd4'},
+  R:{main:'#ef6461',dark:'#cd423f',light:'#ff9d9a'},
+  Y:{main:'#ffd94d',dark:'#e3b92b',light:'#ffe98a'}
+};
+/* 关卡：字符串矩阵，'.' 为空；chunk=弹药分包大小范围；belt=传送带槽位 */
+const LEVELS = [
+ { name:'橘猫头', belt:5, chunk:[5,8], rows:[
+   "O........O",
+   "OPO....OPO",
+   "OOOOOOOOOO",
+   "OO.OOOO.OO",
+   "OOOOOOOOOO",
+   "OOOPPPPOOO",
+   ".OOOPPOOO.",
+   "..OOOOOO..",
+   "...OOOO..."]},
+ { name:'鱼干', belt:5, chunk:[4,7], rows:[
+   "....SSSSS......",
+   "..SSSSSSSSS....",
+   ".SSSSSSSSSSS.OO",
+   "SSSSSSSSSSSSOOO",
+   "SSKSSSSSSSSS.OO",
+   "SSSSSSSSSSSSOOO",
+   ".SSSSSSSSSSS.OO",
+   "..SSSSSSSSS....",
+   "....SSSSS......"]},
+ { name:'猫爪印', belt:5, chunk:[4,6], rows:[
+   ".PPP.....PPP.",
+   "PPPPP...PPPPP",
+   "PPPPP...PPPPP",
+   ".PPP.....PPP.",
+   "...PPP.PPP...",
+   "...PPPPPPP...",
+   "...PPPPPPP...",
+   "....PPPPP....",
+   "..PPPPPPPPP..",
+   ".PPPPPPPPPPP.",
+   "PPPPWWWWPPPPP",
+   ".PPPPWWPPPPP."]},
+ { name:'奶猫', belt:5, chunk:[3,6], rows:[
+   ".W......W...",
+   ".WP....PW...",
+   ".WWWWWWWW...",
+   ".WOWWWWWW...",
+   ".WWKWWKWW...",
+   ".WWWWPWWW...",
+   "..WWWWWW....",
+   "..WWWWWW....",
+   ".WWWWWWWW.O.",
+   ".WWWWWWWW.OO",
+   "WWWWWWWWWW.O",
+   "WWPWWWWPWWOO",
+   ".WWWWWWWW..."]},
+ { name:'小老鼠', belt:5, chunk:[3,5], rows:[
+   "...GG....GG...",
+   "..GPPG..GPPG..",
+   "..GGGGGGGGG...",
+   ".GGGGGGGGGGG..",
+   ".GGKGGGGGKGG..",
+   ".GGGGGGGGGGG..",
+   "..GGGGRGGGG...",
+   "...GGGGGGG....",
+   "..GGGGGGGGG...",
+   ".GGGGGGGGGGGPP",
+   "GGGGGGGGGGGG.P"]},
+ { name:'双猫图', belt:5, chunk:[3,5], rows:[
+   "O.....O..G.....G",
+   "OPOOOPO..GPGGGPG",
+   "OOOOOOO..GGGGGGG",
+   "OOKOKOO..GGKGKGG",
+   "OOOOOOO..GGGGGGG",
+   "OOWPWOO..GGWPWGG",
+   ".OOOOO...GGGGG.",
+   "..OOO......GGG..",
+   "OOOOOOO..GGGGGGG",
+   "OOOOOOO..GGGGGGG",
+   "OOPOOPO..GGPGGPG",
+   ".OOOOO....GGGGG."]}
+];
+const W = 420;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+
+/* ---------- 存档 ---------- */
+let save = JSON.parse(localStorage.getItem('pixelcat_save')||'null') ||
+  { coins:0, unlocked:1, stars:{}, gallery:[] };
+function persist(){ localStorage.setItem('pixelcat_save', JSON.stringify(save)); }
+
+/* ---------- 音频（WebAudio 合成） ---------- */
+let AC=null, musicOn=true, bgmTimer=null, bgmStep=0;
+function ac(){ if(!AC) AC = new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended') AC.resume(); return AC; }
+function tone(f0,f1,dur,type,gain,when){
+  if(!musicOn) return;
+  try{
+    const a=ac(), t=a.currentTime+(when||0);
+    const o=a.createOscillator(), g=a.createGain();
+    o.type=type; o.frequency.setValueAtTime(f0,t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(f1,1),t+dur);
+    g.gain.setValueAtTime(gain,t); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g).connect(a.destination); o.start(t); o.stop(t+dur+.02);
+  }catch(e){}
+}
+function noiseBurst(dur,gain){
+  if(!musicOn) return;
+  try{
+    const a=ac(), n=a.sampleRate*dur, buf=a.createBuffer(1,n,a.sampleRate), d=buf.getChannelData(0);
+    for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*(1-i/n);
+    const s=a.createBufferSource(); s.buffer=buf;
+    const g=a.createGain(); g.gain.value=gain;
+    const f=a.createBiquadFilter(); f.type='highpass'; f.frequency.value=1200;
+    s.connect(f).connect(g).connect(a.destination); s.start();
+  }catch(e){}
+}
+const sfx = {
+  place(){ tone(300,520,.09,'triangle',.15); },
+  shoot(){ tone(700,320,.06,'square',.05); },
+  brk(){ noiseBurst(.09,.18); tone(900+Math.random()*300,500,.07,'triangle',.08); },
+  err(){ tone(200,140,.15,'sawtooth',.08); },
+  win(){ [523,587,659,784,880].forEach((f,i)=>tone(f,f,.22,'triangle',.14,i*.11)); },
+  lose(){ tone(392,392,.18,'triangle',.12); tone(330,330,.18,'triangle',.12,.18); tone(262,262,.3,'triangle',.12,.36); }
+};
+/* 悠扬拨弦风 BGM：五声音阶慢速拨弦循环（WebAudio 合成，非电子乐曲风） */
+const BGM_NOTES=[523.25,587.33,659.25,783.99,880,783.99,659.25,587.33,440,523.25,587.33,659.25];
+function bgmTick(){
+  if(!musicOn) return;
+  const f=BGM_NOTES[bgmStep%BGM_NOTES.length]; bgmStep++;
+  tone(f,f,0.9,'sine',.045); tone(f*2,f*2,0.4,'sine',.012);
+  if(bgmStep%4===0) tone(130.81,130.81,1.6,'sine',.05);
+}
+function startBGM(){ if(bgmTimer) return; bgmTimer=setInterval(bgmTick,460); }
+
+/* ---------- 游戏状态 ---------- */
+let G=null;
+function buildCannons(level){
+  const counts={};
+  level.rows.forEach(r=>{ for(const ch of r) if(ch!=='.') counts[ch]=(counts[ch]||0)+1; });
+  const dock=[];
+  for(const ch in counts){
+    let n=counts[ch];
+    const avg=(level.chunk[0]+level.chunk[1])/2;
+    let k=Math.max(1,Math.round(n/avg));
+    const base=Math.floor(n/k), rem=n-base*k;
+    for(let i=0;i<k;i++) dock.push({color:ch, ammo:base+(i<rem?1:0)});
+  }
+  /* 洗牌，但保证前排里有开局可打的颜色 */
+  for(let i=dock.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [dock[i],dock[j]]=[dock[j],dock[i]]; }
+  return dock;
+}
+function startLevel(idx){
+  const level=LEVELS[idx];
+  const cells=[];
+  level.rows.forEach((r,y)=>{ [...r].forEach((ch,x)=>{ if(ch!=='.') cells.push({x,y,color:ch,alive:true,shake:0}); }); });
+  G={ idx, level, cells, total:cells.length,
+      dock:buildCannons(level), belt:[], parts:[], projs:[],
+      over:false, won:false, dead:false, rescues:0, doubled:false, startedAt:Date.now() };
+  layout(); hideAll();
+  document.getElementById('lvlName').textContent='第 '+(idx+1)+' 关 · '+level.name;
+  document.getElementById('lvlStars').textContent = save.stars[idx] ? '★'.repeat(save.stars[idx])+'☆'.repeat(3-save.stars[idx]) : '';
+  updateCoins();
+  setHint('点下方待选炮台，把它送上传送带 · 炮只打同色且露在外层的方块');
+}
+function updateCoins(){ document.getElementById('coinNum').textContent=save.coins; }
+function setHint(t){ document.getElementById('hint').textContent=t; }
+
+/* ---------- 规则 ---------- */
+function cellAt(x,y){ return G.cells.find(c=>c.alive&&c.x===x&&c.y===y); }
+function isExposed(c){
+  return !cellAt(c.x+1,c.y)||!cellAt(c.x-1,c.y)||!cellAt(c.x,c.y+1)||!cellAt(c.x,c.y-1);
+}
+function exposedColors(){
+  const s=new Set();
+  G.cells.forEach(c=>{ if(c.alive&&isExposed(c)) s.add(c.color); });
+  return s;
+}
+function cannonTarget(cn){
+  /* 选最靠下（离传送带最近）的同色暴露方块 */
+  let best=null;
+  G.cells.forEach(c=>{
+    if(!c.alive||c.color!==cn.color||!isExposed(c)) return;
+    if(!best||c.y>best.y||(c.y===best.y&&c.x<best.x)) best=c;
+  });
+  return best;
+}
+function remaining(){ return G.cells.filter(c=>c.alive).length; }
+function checkDead(){
+  if(!G||G.over||remaining()===0) return false;
+  const anyFire=G.belt.some(cn=>cannonTarget(cn));
+  if(anyFire) return false;
+  if(G.belt.length>=G.level.belt||G.dock.length===0){
+    G.dead=true; G.over=true; sfx.lose();
+    show('deadOverlay'); return true;
+  }
+  return false;
+}
+function checkWin(){
+  if(remaining()===0&&!G.won){
+    G.won=true; G.over=true; sfx.win();
+    const stars=Math.max(1,3-G.rescues);
+    const gain=20+G.idx*10+stars*10;
+    G.winGain=gain;
+    save.coins+=gain;
+    if(!save.stars[G.idx]||stars>save.stars[G.idx]) save.stars[G.idx]=stars;
+    if(G.idx+1<LEVELS.length) save.unlocked=Math.max(save.unlocked,G.idx+2);
+    else save.unlocked=Math.max(save.unlocked,LEVELS.length);
+    if(!save.gallery.includes(G.idx)) save.gallery.push(G.idx);
+    persist(); updateCoins();
+    document.getElementById('winStars').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);
+    document.getElementById('winText').innerHTML='打碎全部像素！获得 🪙 '+gain+' 金币<br>《'+G.level.name+'》已收入图鉴 📖';
+    document.getElementById('doubleBtn').disabled=false;
+    document.getElementById('nextBtn').textContent = G.idx+1<LEVELS.length ? '下一关' : '回到第 1 关';
+    show('winOverlay');
+  }
+}
+
+/* ---------- 布局 ---------- */
+let L={};
+function layout(){
+  const rows=G.level.rows.length, cols=Math.max(...G.level.rows.map(r=>r.length));
+  const cs=Math.min(34, Math.floor(392/cols), Math.floor(296/rows));
+  const pw=cs*cols, ph=cs*rows;
+  L.cs=cs; L.px=(W-pw)/2; L.py=14; L.pw=pw; L.ph=ph;
+  L.beltY=L.py+ph+16; L.beltH=66;
+  L.slotW=66; L.slotGap=(W-40-G.level.belt*L.slotW)/(G.level.belt-1||1);
+  L.dockY=L.beltY+L.beltH+30; L.dockCols=6; L.dockCell=62;
+  const dockRows=Math.max(1,Math.ceil(G.dock.length/L.dockCols));
+  L.dockRows=dockRows;
+  cv.height=L.dockY+dockRows*L.dockCell+16;
+}
+function cellCenter(c){ return {x:L.px+c.x*L.cs+L.cs/2, y:L.py+c.y*L.cs+L.cs/2}; }
+function beltPos(i){ return {x:20+i*(L.slotW+L.slotGap)+L.slotW/2, y:L.beltY+L.beltH/2}; }
+function dockPos(i){
+  const total=G.dock.length, cols=L.dockCols;
+  const row=Math.floor(i/cols), inRow=Math.min(cols,total-row*cols), col=i%cols;
+  const rowW=inRow*L.dockCell;
+  return {x:(W-rowW)/2+col*L.dockCell+L.dockCell/2, y:L.dockY+row*L.dockCell+L.dockCell/2};
+}
+
+/* ---------- 交互 ---------- */
+function pickDock(i){
+  if(!G||G.over) return;
+  if(i<0||i>=G.dock.length) return;
+  if(G.belt.length>=G.level.belt){ sfx.err(); setHint('传送带满了！等炮打完弹药自动离场，或用救援挪炮'); return; }
+  const cn=G.dock.splice(i,1)[0];
+  cn.cool=Math.random()*150; cn.proj=null;
+  G.belt.push(cn); sfx.place(); startBGM();
+  layout();
+}
+cv.addEventListener('pointerdown',e=>{
+  const r=cv.getBoundingClientRect();
+  const x=(e.clientX-r.left)*W/r.width, y=(e.clientY-r.top)*cv.height/r.height;
+  for(let i=0;i<G.dock.length;i++){
+    const p=dockPos(i);
+    if(Math.abs(x-p.x)<L.dockCell/2&&Math.abs(y-p.y)<L.dockCell/2){ pickDock(i); return; }
+  }
+});
+
+/* ---------- 模拟广告 ---------- */
+let adCallback=null;
+function playAd(slot,cb){
+  const ov=document.getElementById('adOverlay');
+  document.getElementById('adPanel').dataset.adSlot=slot;
+  ov.classList.add('show');
+  let n=3; document.getElementById('adCount').textContent=n;
+  adCallback=cb;
+  const t=setInterval(()=>{ n--; if(n<=0){ clearInterval(t); ov.classList.remove('show'); const f=adCallback; adCallback=null; if(f)f(); } else document.getElementById('adCount').textContent=n; },1000);
+}
+function doRescue(){
+  if(!G) return;
+  /* 挪走一门打不到目标的炮（没有则挪第一门），弹药回待选区 */
+  let i=G.belt.findIndex(cn=>!cannonTarget(cn));
+  if(i<0) i=0;
+  if(G.belt.length===0){ setHint('传送带是空的，不用救援'); return; }
+  const cn=G.belt.splice(i,1)[0];
+  if(cn.ammo>0) G.dock.push({color:cn.color,ammo:cn.ammo});
+  G.rescues++; G.dead=false; G.over=false;
+  hideAll(); layout();
+  setHint('救援成功！一门炮已挪回待选区，继续战斗 🐱');
+  checkDead();
+}
+function doShuffle(){
+  if(!G||G.over) return;
+  for(let i=G.dock.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [G.dock[i],G.dock[j]]=[G.dock[j],G.dock[i]]; }
+  setHint('待选炮台已重排 🔀');
+}
+document.getElementById('rescueBtn').addEventListener('click',()=>playAd('rescue',doRescue));
+document.getElementById('rescueBtn2').addEventListener('click',()=>{ if(G&&!G.over) playAd('rescue',doRescue); });
+document.getElementById('shuffleBtn').addEventListener('click',()=>playAd('shuffle',doShuffle));
+document.getElementById('doubleBtn').addEventListener('click',e=>{
+  playAd('double',()=>{ save.coins+=G.winGain; persist(); updateCoins(); e.target.disabled=true;
+    document.getElementById('winText').innerHTML+='<br>双倍奖励到账！再得 🪙 '+G.winGain; });
+});
+document.getElementById('deadRestartBtn').addEventListener('click',()=>startLevel(G.idx));
+document.getElementById('restartBtn').addEventListener('click',()=>startLevel(G.idx));
+document.getElementById('nextBtn').addEventListener('click',()=>startLevel((G.idx+1)%LEVELS.length));
+document.getElementById('winReplayBtn').addEventListener('click',()=>startLevel(G.idx));
+document.getElementById('winLevelsBtn').addEventListener('click',()=>{ hideAll(); openLevels(); });
+document.getElementById('musicBtn').addEventListener('click',e=>{
+  musicOn=!musicOn; e.target.textContent=musicOn?'🎵':'🔇'; if(musicOn) startBGM();
+});
+
+/* ---------- 面板 ---------- */
+function hideAll(){ document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('show')); }
+function show(id){ hideAll(); document.getElementById(id).classList.add('show'); }
+function openLevels(){
+  const g=document.getElementById('lvlGrid'); g.innerHTML='';
+  LEVELS.forEach((lv,i)=>{
+    const d=document.createElement('div');
+    const locked=i>=save.unlocked;
+    d.className='lvlcell'+(locked?' lock':'');
+    d.innerHTML='<div class="nm">'+(locked?'🔒 ':'')+(i+1)+'. '+lv.name+'</div><div class="st">'+
+      (save.stars[i]?'★'.repeat(save.stars[i])+'☆'.repeat(3-save.stars[i]):'未通关')+'</div>';
+    if(!locked) d.addEventListener('click',()=>startLevel(i));
+    g.appendChild(d);
+  });
+  show('levelsOverlay');
+}
+function openGallery(){
+  const g=document.getElementById('galGrid'); g.innerHTML='';
+  LEVELS.forEach((lv,i)=>{
+    const d=document.createElement('div');
+    const got=save.gallery.includes(i);
+    d.className='galcell'+(got?'':' lock');
+    const c=document.createElement('canvas');
+    const cols=Math.max(...lv.rows.map(r=>r.length)), cs=Math.floor(104/cols);
+    c.width=cols*cs; c.height=lv.rows.length*cs;
+    const g2=c.getContext('2d');
+    lv.rows.forEach((r,y)=>{ [...r].forEach((ch,x)=>{
+      if(ch==='.')return;
+      g2.fillStyle=got?PAL[ch].main:'#cfc4b4';
+      g2.fillRect(x*cs,y*cs,cs-1,cs-1);
+    });});
+    d.appendChild(c);
+    const nm=document.createElement('div'); nm.className='nm'; nm.textContent=got?lv.name:'？？？';
+    d.appendChild(nm); g.appendChild(d);
+  });
+  show('galleryOverlay');
+}
+document.getElementById('levelsBtn').addEventListener('click',openLevels);
+document.getElementById('galleryBtn').addEventListener('click',openGallery);
+document.getElementById('levelsClose').addEventListener('click',hideAll);
+document.getElementById('galleryClose').addEventListener('click',hideAll);
+
+/* ---------- 主循环 ---------- */
+let lastT=performance.now();
+function frame(now){
+  const dt=Math.min(50,now-lastT); lastT=now;
+  if(G&&!G.over){
+    /* 炮台开火 */
+    G.belt.forEach((cn,bi)=>{
+      if(cn.proj){
+        cn.proj.t+=dt/130;
+        if(cn.proj.t>=1){
+          const cell=cn.proj.cell; cn.proj=null;
+          if(cell.alive){
+            cell.alive=false; sfx.brk();
+            const p=cellCenter(cell);
+            for(let k=0;k<7;k++) G.parts.push({x:p.x,y:p.y,vx:(Math.random()-.5)*.22,vy:-Math.random()*.22-.05,life:1,color:cell.color,s:3+Math.random()*4});
+          }
+          cn.ammo--;
+          if(cn.ammo<=0){ G.belt.splice(G.belt.indexOf(cn),1); layout(); }
+          checkWin();
+        }
+        return;
+      }
+      cn.cool-=dt;
+      if(cn.cool<=0){
+        const t=cannonTarget(cn);
+        if(t){ t.shake=110; cn.proj={cell:t,t:0,from:beltPos(bi)}; cn.cool=380; sfx.shoot(); }
+        else cn.cool=120;
+      }
+    });
+    /* 粒子 */
+    G.parts=G.parts.filter(p=>{ p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=.0009*dt; p.life-=dt/480; return p.life>0; });
+    G.cells.forEach(c=>{ if(c.shake>0)c.shake-=dt; });
+    if(!G.over) checkDead();
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+function draw(){
+  ctx.clearRect(0,0,W,cv.height);
+  if(!G) return;
+  /* 像素图 */
+  G.cells.forEach(c=>{
+    if(!c.alive) return;
+    const p=cellCenter(c);
+    let ox=0,oy=0;
+    if(c.shake>0){ ox=(Math.random()-.5)*3; oy=(Math.random()-.5)*3; }
+    const s=L.cs-2, x=p.x-s/2+ox, y=p.y-s/2+oy, col=PAL[c.color];
+    ctx.fillStyle=col.main;
+    ctx.beginPath(); ctx.roundRect(x,y,s,s,4); ctx.fill();
+    ctx.fillStyle=col.light; ctx.fillRect(x+2,y+2,s-4,4);
+    ctx.fillStyle=col.dark; ctx.fillRect(x+2,y+s-5,s-4,3);
+  });
+  /* 进度 */
+  ctx.fillStyle='#97754f'; ctx.font='12px sans-serif'; ctx.textAlign='left';
+  ctx.fillText('剩余方块 '+remaining()+' / '+G.total, L.px, L.py+L.ph+12);
+  /* 传送带 */
+  ctx.fillStyle='#e9d9bd'; ctx.beginPath(); ctx.roundRect(10,L.beltY,W-20,L.beltH,14); ctx.fill();
+  ctx.strokeStyle='#c8a76a'; ctx.lineWidth=2; ctx.stroke();
+  ctx.fillStyle='#97754f'; ctx.font='11px sans-serif'; ctx.fillText('传送带',14,L.beltY-5);
+  for(let i=0;i<G.level.belt;i++){
+    const p=beltPos(i);
+    ctx.fillStyle='#fff8ee'; ctx.beginPath(); ctx.roundRect(p.x-L.slotW/2+4,L.beltY+8,L.slotW-8,L.beltH-16,10); ctx.fill();
+    ctx.strokeStyle='#e0c491'; ctx.stroke();
+  }
+  G.belt.forEach((cn,i)=>drawCannon(beltPos(i),cn,26));
+  /* 待选区 */
+  ctx.fillStyle='#97754f'; ctx.font='12px sans-serif';
+  ctx.fillText('待选炮台（点一门送上传送带）',14,L.dockY-8);
+  G.dock.forEach((cn,i)=>drawCannon(dockPos(i),cn,22));
+  /* 子弹 */
+  G.projs.length=0;
+  G.belt.forEach(cn=>{
+    if(!cn.proj) return;
+    const a=cn.proj.from, b=cellCenter(cn.proj.cell), t=cn.proj.t;
+    const x=a.x+(b.x-a.x)*t, y=a.y+(b.y-a.y)*t;
+    ctx.fillStyle=PAL[cn.color].dark;
+    ctx.beginPath(); ctx.arc(x,y,5,0,7); ctx.fill();
+    ctx.fillStyle=PAL[cn.color].light;
+    ctx.beginPath(); ctx.arc(x-1.5,y-1.5,2,0,7); ctx.fill();
+  });
+  /* 粒子 */
+  G.parts.forEach(p=>{
+    ctx.globalAlpha=Math.max(0,p.life);
+    ctx.fillStyle=PAL[p.color].main;
+    ctx.fillRect(p.x-p.s/2,p.y-p.s/2,p.s,p.s);
+  });
+  ctx.globalAlpha=1;
+}
+function drawCannon(p,cn,r){
+  const col=PAL[cn.color];
+  ctx.fillStyle=col.main;
+  ctx.beginPath(); ctx.arc(p.x,p.y,r,0,7); ctx.fill();
+  ctx.lineWidth=2.5; ctx.strokeStyle=col.dark; ctx.stroke();
+  /* 猫爪印 */
+  ctx.fillStyle=col.dark;
+  ctx.beginPath(); ctx.ellipse(p.x,p.y+3,r*.34,r*.27,0,0,7); ctx.fill();
+  [[-.42,-.28],[ -.14,-.44],[.14,-.44],[.42,-.28]].forEach(o=>{
+    ctx.beginPath(); ctx.ellipse(p.x+o[0]*r,p.y+o[1]*r,r*.13,r*.17,0,0,7); ctx.fill();
+  });
+  /* 弹药徽章 */
+  ctx.fillStyle='#4a3428'; ctx.beginPath(); ctx.arc(p.x+r*.62,p.y-r*.62,10,0,7); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(cn.ammo,p.x+r*.62,p.y-r*.62+1);
+  ctx.textBaseline='alphabetic';
+}
+
+/* 测试钩子 */
+window.PXCAT={ get G(){return G;}, startLevel, pickDock, doRescue, doShuffle,
+  exposedColors:()=>[...exposedColors()], cannonTarget, remaining,
+  dockPos, beltPos, save:()=>save };
+
+startLevel(0);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
