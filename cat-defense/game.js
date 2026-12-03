@@ -7,7 +7,9 @@ var MINI_GAME_CONFIG = {
     revive:   { enabled: false, /* 接激励视频后 true */ },
     double:   { enabled: false },
     freeLever:{ enabled: false },
-    offline:  { enabled: false }
+    offline:  { enabled: false },
+    chapter:  { enabled: false },
+    signin:   { enabled: false }
   }
 };
 function showAdBanner(text){
@@ -43,7 +45,7 @@ var scene=new THREE.Scene();
 scene.background=new THREE.Color(0x0b1020);
 scene.fog=new THREE.Fog(0x141d38,30,86);
 var camera=new THREE.PerspectiveCamera(46,9/16,0.1,200);
-camera.position.set(0,15,14);
+camera.position.set(0,16.5,13.5);
 camera.lookAt(0,0.5,0);
 
 /* 光照 */
@@ -160,10 +162,10 @@ function makeSoldier(kind,faction){
     var bodyGeo=new THREE.SphereGeometry(0.32,14,10); bodyGeo.scale(0.8,0.75,1.25);
     if(big) bodyGeo.scale(1.3,1,1);
     var torso=new THREE.Mesh(bodyGeo,bodyMat); torso.position.y=0.55; g.add(torso);
-    var head=new THREE.Mesh(new THREE.SphereGeometry(big?0.3:0.26,14,10),bodyMat); head.position.set(0,big?1.05:0.95,0.22); g.add(head);
-    var earGeo=new THREE.ConeGeometry(big?0.13:0.11,0.24,4);
-    var earL=new THREE.Mesh(earGeo,bodyMat); earL.position.set(-0.13,big?1.24:1.12,0.18); earL.rotation.z=0.15; g.add(earL);
-    var earR=new THREE.Mesh(earGeo,bodyMat); earR.position.set(0.13,big?1.24:1.12,0.18); earR.rotation.z=-0.15; g.add(earR);
+    var head=new THREE.Mesh(new THREE.SphereGeometry(big?0.37:0.33,14,10),bodyMat); head.position.set(0,big?1.05:0.95,0.22); g.add(head);
+    var earGeo=new THREE.ConeGeometry(big?0.15:0.13,0.28,4);
+    var earL=new THREE.Mesh(earGeo,bodyMat); earL.position.set(-0.14,big?1.32:1.2,0.18); earL.rotation.z=0.15; g.add(earL);
+    var earR=new THREE.Mesh(earGeo,bodyMat); earR.position.set(0.14,big?1.32:1.2,0.18); earR.rotation.z=-0.15; g.add(earR);
     var tail=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.06,big?0.55:0.45,6),bodyMat);
     tail.position.set(0,big?0.75:0.6,-(big?0.45:0.38)); tail.rotation.x=-2.4; g.add(tail);
     var legGeo=new THREE.CylinderGeometry(big?0.08:0.06,big?0.08:0.06,big?0.3:0.26,6);
@@ -185,7 +187,7 @@ function makeSoldier(kind,faction){
       var blade=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.5,0.1),metal); blade.position.y=0.3; sw.add(blade);
       var tip=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.16,8),metal); tip.position.y=0.62; sw.add(tip);
       var guard=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.05,0.05),darkMat); guard.position.y=0.05; sw.add(guard);
-      armR.add(sw); sw.position.y=-0.1;
+      armR.add(sw); sw.position.y=-0.1; sw.scale.set(1.35,1.35,1.35);
       g.userData.sword=sw;
     } else if(kind==='archer'){
       // 弓箭猫：橘色斑块＋小弓＋箭筒
@@ -195,7 +197,7 @@ function makeSoldier(kind,faction){
       var bArc=new THREE.Mesh(new THREE.TorusGeometry(0.22,0.02,8,16,Math.PI*0.8),new THREE.MeshLambertMaterial({color:0x8a5a34}));
       bArc.rotation.z=-Math.PI/2-Math.PI*0.4; bow.add(bArc);
       var bStr=new THREE.Mesh(new THREE.BoxGeometry(0.015,0.4,0.015),metal); bow.add(bStr);
-      armR.add(bow); bow.position.set(0.05,-0.05,0.05);
+      armR.add(bow); bow.position.set(0.05,-0.05,0.05); bow.scale.set(1.3,1.3,1.3);
       g.userData.bow=bow;
       var quiver=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,0.3,8),new THREE.MeshLambertMaterial({color:0x6b4a2a}));
       quiver.position.set(-0.1,0.9,-0.3); quiver.rotation.x=0.3; g.add(quiver);
@@ -223,9 +225,9 @@ function makeSoldier(kind,faction){
       var rEarR=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.18,4),bodyMat); rEarR.position.set(0.1,1.08,0.16); rider.add(rEarR);
       var rTail=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.04,0.35,6),bodyMat); rTail.position.set(0,0.65,-0.35); rTail.rotation.x=-2.3; rider.add(rTail);
       g.add(mount);
-      var lance=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,1.3,8),new THREE.MeshLambertMaterial({color:0xd8c9a0}));
+      var lance=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,1.7,8),new THREE.MeshLambertMaterial({color:0xd8c9a0}));
       lance.position.set(0.55,0.7,0.25); lance.rotation.z=Math.PI/2; g.add(lance);
-      var lTip=new THREE.Mesh(new THREE.ConeGeometry(0.06,0.14,8),metal); lTip.position.set(1.1,0.7,0.25); lTip.rotation.z=-Math.PI/2; g.add(lTip);
+      var lTip=new THREE.Mesh(new THREE.ConeGeometry(0.06,0.14,8),metal); lTip.position.set(1.5,0.7,0.25); lTip.rotation.z=-Math.PI/2; g.add(lTip);
       g.userData.arms={l:armL,r:null};
     } else {
       // 大胖猫：抱大鱼
@@ -236,6 +238,19 @@ function makeSoldier(kind,faction){
       fTail.position.z=0.5; fTail.rotation.x=Math.PI/2; fTail.rotation.y=Math.PI/4; fishW.add(fTail);
       armR.add(fishW); fishW.position.set(0.1,-0.25,0.3); fishW.rotation.z=0.5;
       g.userData.fish=fishW;
+    }
+    // 签到皮肤：颜色/配件色块近似实现（厨师帽/绿兜帽/金箍）
+    if(typeof SIGN!=='undefined' && SIGN){
+      if(kind==='giant' && SIGN.chefSkin){
+        var hat=new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.2,0.2,10),whiteMat); hat.position.set(0,1.52,0.22); g.add(hat);
+        var hatTop=new THREE.Mesh(new THREE.SphereGeometry(0.2,10,8),whiteMat); hatTop.position.set(0,1.64,0.22); g.add(hatTop);
+      }
+      if(kind==='archer' && SIGN.robinSkin){
+        var hood=new THREE.Mesh(new THREE.ConeGeometry(0.32,0.4,10),new THREE.MeshLambertMaterial({color:0x2e8b3a})); hood.position.set(0,1.18,0.22); g.add(hood);
+      }
+      if(kind==='infantry' && SIGN.monkeySkin){
+        var band=new THREE.Mesh(new THREE.TorusGeometry(0.31,0.05,8,18),new THREE.MeshLambertMaterial({color:0xffd700,emissive:0x443300})); band.position.set(0,1.08,0.22); band.rotation.x=1.25; g.add(band);
+      }
     }
     g.userData.arms=g.userData.arms||{l:armL,r:armR};
     g.userData.kind=kind; g.userData.faction=faction;
@@ -302,16 +317,16 @@ var AudioFX=(function(){
     o.type=type||'sine'; o.frequency.setValueAtTime(freq,now());
     if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo,now()+dur);
     g.gain.setValueAtTime(0.0001,now()); g.gain.exponentialRampToValueAtTime(vol||0.15,now()+0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001,now+dur);
-    o.connect(g); g.connect(master); o.start(now()); o.stop(now+dur+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001,now()+dur);
+    o.connect(g); g.connect(master); o.start(now()); o.stop(now()+dur+0.02);
   }
   function pluck(freq,vol){
     if(!ctx||muted) return;
     var o=ctx.createOscillator(), g=ctx.createGain(), f=ctx.createBiquadFilter();
     o.type='triangle'; o.frequency.setValueAtTime(freq,now());
     f.type='lowpass'; f.frequency.setValueAtTime(1800,now());
-    g.gain.setValueAtTime(vol||0.12,now()); g.gain.exponentialRampToValueAtTime(0.0001,now+0.5);
-    o.connect(f); f.connect(g); g.connect(master); o.start(now()); o.stop(now+0.55);
+    g.gain.setValueAtTime(vol||0.12,now()); g.gain.exponentialRampToValueAtTime(0.0001,now()+0.5);
+    o.connect(f); f.connect(g); g.connect(master); o.start(now()); o.stop(now()+0.55);
   }
   function noise(dur,vol,hp){
     if(!ctx||muted) return;
@@ -319,8 +334,8 @@ var AudioFX=(function(){
     var d=buf.getChannelData(0); for(var i=0;i<d.length;i++) d[i]=Math.random()*2-1;
     n.buffer=buf; var g=ctx.createGain(), f=ctx.createBiquadFilter();
     f.type=hp?'highpass':'lowpass'; f.frequency.value=hp?3000:800;
-    g.gain.setValueAtTime(vol||0.1,now()); g.gain.exponentialRampToValueAtTime(0.0001,now+dur);
-    n.connect(f); f.connect(g); g.connect(master); n.start(now()); n.stop(now+dur);
+    g.gain.setValueAtTime(vol||0.1,now()); g.gain.exponentialRampToValueAtTime(0.0001,now()+dur);
+    n.connect(f); f.connect(g); g.connect(master); n.start(now()); n.stop(now()+dur);
   }
   var PENTA=[261.63,293.66,329.63,392.00,440.00];
   var melody=[0,2,4,3,2,4,1,3,0,2,4,1,0,2,3,1, 0,2,4,5,4,3,2,1,0,-1,-1,-1];
@@ -356,6 +371,21 @@ var AudioFX=(function(){
     coin:function(){ blip(880,0.08,'sine',0.07,1320); },
     wave:function(){ [392,523,659,784].forEach(function(f,i){setTimeout(function(){pluck(f,0.09);},i*90);}); },
     merge:function(){ blip(600,0.15,'sine',0.1,900); blip(800,0.2,'triangle',0.08,1200); },
+    ratchet:function(){
+      if(!ctx||muted) return;
+      for(var i=0;i<6;i++){ (function(k){ setTimeout(function(){ noise(0.03,0.05,true); blip(220+Math.random()*60,0.03,'square',0.05,160); },k*55); })(i); }
+    },
+    bell:function(){
+      if(!ctx||muted) return;
+      [1568,2093,2637].forEach(function(f,i){
+        var o=ctx.createOscillator(), g=ctx.createGain();
+        o.type='sine'; o.frequency.setValueAtTime(f,now());
+        g.gain.setValueAtTime(0.0001,now());
+        g.gain.exponentialRampToValueAtTime(0.06/(i+1),now()+0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001,now()+0.7);
+        o.connect(g); g.connect(master); o.start(now()); o.stop(now()+0.75);
+      });
+    },
     startBGM:function(){
       if(!ctx||bgmPlaying) return; bgmPlaying=true; bgmStep=0;
       bgmTimer=setInterval(bgmNote,420);
@@ -370,7 +400,10 @@ var G={
   running:false, over:false,
   coins:60, baseHP:100, baseMaxHP:100,
   wave:0, waveActive:false, enemiesLeftToSpawn:0, spawnTimer:0, spawnInterval:1.1,
-  leverCost:10, leverPulls:0,
+  leverCost:10, leverPulls:0, chapterPulls:0,
+  buffUntil:0, chapterPause:false, spawnedThisWave:0, bossSpawned:false,
+  freePulls:0, pendingChapterReward:0,
+  guide:{active:false,t:0,pulls:0,merged:false},
   up:{lever:0,troop:0,base:0},
   doubleUntil:0,
   spawnQueue:[], // 出猫口等待列队
@@ -382,6 +415,139 @@ function saveBest(w){ if(w>loadBest()){try{localStorage.setItem(BEST_KEY,''+w);}
 function loadCodex(){ try{return JSON.parse(localStorage.getItem(CODEX_KEY)||'{}');}catch(e){return {};} }
 var CODEX=loadCodex();
 function saveCodex(){ try{localStorage.setItem(CODEX_KEY,JSON.stringify(CODEX));}catch(e){} }
+
+/* ---------- 章节工具 ---------- */
+function chapterOf(w){ return Math.floor((Math.max(1,w)-1)/10)+1; }
+function waveInChapter(w){ return ((Math.max(1,w)-1)%10)+1; }
+function chapterCoinMult(ch){ return Math.pow(5,ch-1); }
+function chapterBasePrice(ch){ return Math.round(10*Math.pow(5,ch-1)); }
+
+/* ---------- 通用提示 / 模拟广告 ---------- */
+function showToast(msg){
+  var t=document.getElementById('toast'); if(!t) return;
+  t.textContent=msg; t.classList.remove('hidden');
+  clearTimeout(showToast._t);
+  showToast._t=setTimeout(function(){ t.classList.add('hidden'); },2400);
+}
+function showFloatText(pos,txt,color){
+  var cnv=document.createElement('canvas'); cnv.width=320; cnv.height=64;
+  var c2d=cnv.getContext('2d');
+  c2d.font='bold 28px sans-serif'; c2d.textAlign='center'; c2d.textBaseline='middle';
+  c2d.lineWidth=5; c2d.strokeStyle='#000000'; c2d.strokeText(txt,160,32);
+  c2d.fillStyle=color||'#ffd700'; c2d.fillText(txt,160,32);
+  var tex=new THREE.CanvasTexture(cnv);
+  var spr=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));
+  spr.position.set(pos.x,(pos.y||0)+2.6,pos.z);
+  spr.scale.set(2.4,0.48,1);
+  scene.add(spr);
+  floaters.push({type:'text',g:spr,t0:G.time,life:1.0});
+}
+function simulateAd(btn,slot,done){
+  if(!btn||btn.disabled) return;
+  btn.disabled=true;
+  var orig=btn.textContent; var left=3;
+  btn.textContent='广告播放中… '+left+'s';
+  var iv=setInterval(function(){
+    left--;
+    if(left>0){ btn.textContent='广告播放中… '+left+'s'; }
+    else{ clearInterval(iv); btn.textContent=orig; btn.disabled=false; adReward(slot,'模拟广告完成'); done(); }
+  },1000);
+}
+
+/* ---------- 七日签到：喵星补给站 ---------- */
+var SIGN_KEY='cd_signin';
+var SIGN_REWARDS=[
+  {day:1,label:'500金币+单抽券×2'},
+  {day:2,label:'黄金拉杆外观'},
+  {day:3,label:'大胖猫厨师长皮肤'},
+  {day:4,label:'1500金币+猫爪道具×2'},
+  {day:5,label:'弓箭猫罗宾汉皮肤'},
+  {day:6,label:'3000金币+离线上限+1h'},
+  {day:7,label:'齐天大圣橘猫皮肤'}
+];
+function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); }
+function loadSign(){
+  try{ var s=JSON.parse(localStorage.getItem(SIGN_KEY)||'null'); if(s&&s.claimedDays) return s; }catch(e){}
+  return {claimedDays:[],lastClaim:'',freePulls:0,paws:0,goldenLever:false,chefSkin:false,robinSkin:false,monkeySkin:false,offlineBonusMin:0};
+}
+var SIGN=loadSign();
+function saveSign(){ try{ localStorage.setItem(SIGN_KEY,JSON.stringify(SIGN)); }catch(e){} }
+function canClaimToday(){ return SIGN.lastClaim!==todayStr(); }
+function missedDay(){
+  if(!SIGN.lastClaim||SIGN.claimedDays.length===0) return false;
+  if(!canClaimToday()) return false;
+  var last=new Date(SIGN.lastClaim.replace(/-/g,'/'));
+  var today=new Date(todayStr().replace(/-/g,'/'));
+  return Math.round((today-last)/86400000)>1;
+}
+function syncSignToGame(){ G.freePulls=SIGN.freePulls; updatePawBtn(); }
+function applySignReward(idx,times){
+  times=times||1;
+  if(idx===0){ G.coins+=500*times; SIGN.freePulls+=2*times; }
+  else if(idx===1){ SIGN.goldenLever=true; applyGoldenLever(); }
+  else if(idx===2){ SIGN.chefSkin=true; }
+  else if(idx===3){ G.coins+=1500*times; SIGN.paws+=2*times; }
+  else if(idx===4){ SIGN.robinSkin=true; }
+  else if(idx===5){ G.coins+=3000*times; SIGN.offlineBonusMin+=60*times; }
+  else if(idx===6){ SIGN.monkeySkin=true; }
+  saveSign(); syncSignToGame(); updateHUD(); renderSignin();
+}
+function claimSignin(doubleIt){
+  if(!canClaimToday()){ showToast('今天已经领过啦，明天再来'); renderSignin(); return; }
+  if(SIGN.claimedDays.length>=7) SIGN.claimedDays=[];
+  var idx=SIGN.claimedDays.length;
+  SIGN.claimedDays.push(idx);
+  SIGN.lastClaim=todayStr();
+  saveSign();
+  applySignReward(idx,doubleIt?2:1);
+  AudioFX.bell();
+  showToast('补给领取：'+SIGN_REWARDS[idx].label+(doubleIt?' ×2':''));
+}
+function makeupSignin(){
+  if(SIGN.claimedDays.length>=7) SIGN.claimedDays=[];
+  var idx=SIGN.claimedDays.length;
+  SIGN.claimedDays.push(idx);
+  SIGN.lastClaim=todayStr();
+  saveSign();
+  applySignReward(idx,1);
+  showToast('补签成功：'+SIGN_REWARDS[idx].label);
+}
+function renderSignin(){
+  var list=document.getElementById('signinList'); if(!list) return;
+  list.innerHTML='';
+  var claimed=SIGN.claimedDays.length;
+  for(var i=0;i<7;i++){
+    var cell=document.createElement('div');
+    var st= i<claimed?'done':(i===claimed?'now':'lock');
+    cell.className='signinCell '+st;
+    var ss= st==='done'?'✔ 已领取':(st==='now'?(canClaimToday()?'可领取':'今日已领'):'未解锁');
+    cell.innerHTML='<div class="sd">第 '+(i+1)+' 天</div><div class="sr">'+SIGN_REWARDS[i].label+'</div><div class="ss">'+ss+'</div>';
+    list.appendChild(cell);
+  }
+  var mk=document.getElementById('btnSignMakeup');
+  if(mk) mk.style.display=missedDay()?'block':'none';
+  var cb=document.getElementById('btnSignClaim');
+  if(cb) cb.disabled=!canClaimToday();
+}
+function applyGoldenLever(){
+  leverMachine.traverse(function(o){
+    if(o.isMesh&&o.geometry&&o.geometry.type==='BoxGeometry'&&Math.abs(o.position.y-1.4)<0.01){ o.material.color.setHex(0xc9a227); }
+  });
+  if(leverKnob) leverKnob.material.color.setHex(0xffd700);
+}
+function updatePawBtn(){
+  var b=document.getElementById('btnPaw'); if(!b) return;
+  b.style.display=SIGN.paws>0?'block':'none';
+  b.textContent='🐾 全屏猫爪 ×'+SIGN.paws;
+}
+function usePaw(){
+  if(SIGN.paws<=0||G.over) return;
+  SIGN.paws--; saveSign(); updatePawBtn();
+  var list=enemies.slice();
+  for(var i=0;i<list.length;i++){ damageTarget(list[i], list[i].maxhp*0.5); }
+  showToast('🐾 猫爪横扫全场！');
+  AudioFX.fanfare();
+}
 
 var TROOPS={
   infantry:{name:'橘猫兵',hp:34,atk:9,range:1.7,speed:2.4,color:0xf59e42,weight:50},
@@ -399,15 +565,10 @@ var soldiers=[], enemies=[], projectiles=[], floaters=[];
 var spawnX=14;
 
 function troopStatMult(){ return 1+0.2*G.up.troop; }
-function leverCostNow(){
-  var base=G.leverCost;
-  if(G.up.lever>0) base=Math.round(base*(1-0.15*G.up.lever));
-  return base;
-}
 function leverPriceNow(){
-  var c=leverCostNow();
-  c=Math.round(c*(1+0.1*Math.max(0,G.wave-1)));
-  return c;
+  var c=chapterBasePrice(chapterOf(G.wave||1))*Math.pow(1.1,G.chapterPulls);
+  if(G.up.lever>0) c*=Math.max(0.1,1-0.15*G.up.lever);
+  return Math.round(c);
 }
 
 function rollTrop(type){
@@ -434,7 +595,7 @@ function makeTierBadge(tier){
   var tex=new THREE.CanvasTexture(cnv);
   var spr=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));
   spr.scale.set(0.9,0.3,1);
-  spr.position.y=2.35;
+  spr.position.y=2.55;
   return spr;
 }
 
@@ -446,12 +607,13 @@ function spawnSoldier(kind, tier, opts){
   var st=TROOPS[kind];
   var tierMult=1+0.6*(tier-1);
   var mult=troopStatMult()*tierMult;
-  var rec={g:s,kind:kind,tier:tier,hp:st.hp*mult,maxhp:st.hp*mult,atk:st.atk*mult,range:st.range,speed:st.speed,
+  var hpMult=mult*(SIGN.chefSkin?1.05:1);
+  var rec={g:s,kind:kind,tier:tier,hp:st.hp*hpMult,maxhp:st.hp*hpMult,atk:st.atk*mult,range:st.range,speed:st.speed,
     state:'move',atkCd:0,flash:0,bobT:Math.random()*6,
     targetScale:s.scale.y, targetScaleX:s.scale.x, targetScaleZ:s.scale.z, spawnT:0};
   // 体型缩放（giant 本身已 scale=1.8，在其基础上再乘）
   if(tier>1){
-    var ts=1+0.25*(tier-1);
+    var ts=Math.pow(1.25,tier-1);
     s.scale.multiplyScalar(ts);
     rec.targetScale=s.scale.y;
     rec.targetScaleX=s.scale.x;
@@ -466,10 +628,48 @@ function spawnSoldier(kind, tier, opts){
   var badge=makeTierBadge(tier);
   s.add(badge);
   rec.badge=badge;
+  // 脚底专属色环（兵种辨识）
+  if(kind==='infantry'){
+    var ringI=new THREE.Mesh(new THREE.RingGeometry(0.4,0.56,24),new THREE.MeshBasicMaterial({color:0xff8c3a,side:THREE.DoubleSide}));
+    ringI.rotation.x=-Math.PI/2; ringI.position.y=0.03; s.add(ringI);
+  } else if(kind==='archer'){
+    for(var ri=0;ri<8;ri++){
+      var seg=new THREE.Mesh(new THREE.RingGeometry(0.42,0.54,4,1,ri*(Math.PI/4),Math.PI/7),new THREE.MeshBasicMaterial({color:0x2ecc71,side:THREE.DoubleSide}));
+      seg.rotation.x=-Math.PI/2; seg.position.y=0.03; s.add(seg);
+    }
+  } else if(kind==='cavalry'){
+    var ringC=new THREE.Mesh(new THREE.RingGeometry(0.46,0.6,24),new THREE.MeshBasicMaterial({color:0x3aa0ff,side:THREE.DoubleSide}));
+    ringC.rotation.x=-Math.PI/2; ringC.position.y=0.03; s.add(ringC);
+    var tri=new THREE.Mesh(new THREE.ConeGeometry(0.15,0.34,3),new THREE.MeshBasicMaterial({color:0x3aa0ff}));
+    tri.rotation.z=-Math.PI/2; tri.scale.set(1,1,0.3); tri.position.set(0.78,0.05,0); s.add(tri);
+  } else {
+    var ringG=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.68,0.12,8),new THREE.MeshLambertMaterial({color:0x5b2a86}));
+    ringG.position.y=0.06; s.add(ringG);
+  }
+  // 阶数区隔：2 阶红披风色块；3 阶皇冠 + 金粒子环绕
+  if(tier>=2){
+    var cape=new THREE.Mesh(new THREE.BoxGeometry(0.52,0.55,0.07),new THREE.MeshLambertMaterial({color:0xd23b3b}));
+    cape.position.set(0,0.78,-0.36); cape.rotation.x=0.25; s.add(cape);
+  }
+  if(tier>=3){
+    var crown=new THREE.Group();
+    var cb2=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.23,0.14,8),new THREE.MeshLambertMaterial({color:0xffd700,emissive:0x443300})); crown.add(cb2);
+    for(var ci=0;ci<4;ci++){
+      var spike=new THREE.Mesh(new THREE.ConeGeometry(0.05,0.14,4),new THREE.MeshLambertMaterial({color:0xffd700}));
+      var ang=ci*Math.PI/2; spike.position.set(Math.cos(ang)*0.16,0.13,Math.sin(ang)*0.16); crown.add(spike);
+    }
+    crown.position.set(0,(kind==='giant'?1.52:1.34),0.22); s.add(crown);
+    var oring=new THREE.Group();
+    for(var oi=0;oi<6;oi++){
+      var orb=new THREE.Mesh(new THREE.SphereGeometry(0.055,6,6),new THREE.MeshBasicMaterial({color:0xffd700}));
+      var oa=oi*Math.PI/3; orb.position.set(Math.cos(oa)*0.55,0.5,Math.sin(oa)*0.55); oring.add(orb);
+    }
+    s.add(oring); rec.fxRing=oring;
+  }
   // 血条
   var barBg=new THREE.Mesh(new THREE.PlaneGeometry(1.0,0.14),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.5,side:THREE.DoubleSide}));
   var barFill=new THREE.Mesh(new THREE.PlaneGeometry(0.92,0.09),new THREE.MeshBasicMaterial({color:0x57d163,side:THREE.DoubleSide}));
-  barBg.position.y=2.0; barFill.position.set(0,2.0,0.02); s.add(barBg); s.add(barFill);
+  barBg.position.y=2.15; barFill.position.set(0,2.15,0.02); s.add(barBg); s.add(barFill);
   rec.barBg=barBg; rec.barFill=barFill;
   scene.add(s); soldiers.push(rec);
   // 图鉴
@@ -538,41 +738,55 @@ function tryMerge(){
     // 新单位 hp 按 B 的比例 × 新 maxhp
     var ratio=B.hp/B.maxhp;
     newRec.hp=Math.round(newRec.maxhp*ratio);
-    // 飘字
+    // 飘字 + 金光粒子 + 铃铛
     showMergeText(mid,newTier);
-    AudioFX.merge();
+    for(var pi=0;pi<10;pi++){
+      var pm=new THREE.Mesh(new THREE.SphereGeometry(0.06,6,6),new THREE.MeshBasicMaterial({color:0xffd700}));
+      pm.position.copy(mid); pm.position.y+=1;
+      scene.add(pm);
+      floaters.push({type:'particle',g:pm,t0:G.time,life:0.6,vx:(Math.random()-0.5)*2.4,vy:1.5+Math.random()*1.5,vz:(Math.random()-0.5)*2.4});
+    }
+    AudioFX.merge(); AudioFX.bell();
+    if(G.guide.active&&!G.guide.merged){
+      G.guide.merged=true;
+      showToast('✨ 合成成功！同猫同阶自动升阶，战力大涨！');
+      setTimeout(endGuide,2500);
+    }
     // 图鉴已在新 spawnSoldier 里记录
     return; // 一帧只合成一次
   }
 }
 function showMergeText(pos,tier){
-  var txt='合成 ★'+tier+'!';
-  var cnv=document.createElement('canvas'); cnv.width=256; cnv.height=64;
-  var c2d=cnv.getContext('2d');
-  c2d.font='bold 28px sans-serif'; c2d.textAlign='center'; c2d.textBaseline='middle';
-  c2d.lineWidth=5; c2d.strokeStyle='#000000'; c2d.strokeText(txt,128,32);
-  c2d.fillStyle='#ffd700'; c2d.fillText(txt,128,32);
-  var tex=new THREE.CanvasTexture(cnv);
-  var spr=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));
-  spr.position.set(pos.x,pos.y+2.5,pos.z);
-  spr.scale.set(2.0,0.5,1);
-  scene.add(spr);
-  floaters.push({type:'text',g:spr,t0:G.time,life:0.9});
+  showFloatText(pos,'合成 ★'+tier+'!','#ffd700');
 }
 
 /* ---------- 拉杆交互 ---------- */
-var leverAnim={active:false,t:0,phase:'idle',pendingKind:null,freeRoll:false};
+var leverAnim={active:false,t:0,phase:'idle',pendingKind:null,freeRoll:false,pendingList:[]};
 function tryPull(freeRare){
-  if(G.over) return;
+  if(G.over||G.chapterPause) return;
+  var useCoupon=false;
   var cost=freeRare?0:leverPriceNow();
+  if(!freeRare&&G.freePulls>0){ useCoupon=true; cost=0; }
   if(G.coins<cost){ flashCoins(); return; }
   G.coins-=cost;
-  G.leverPulls++; G.leverCost=Math.min(G.leverCost+2,60);
-  var hint=document.getElementById('hintTip'); if(hint && hint.style.display!=='none') hint.style.display='none';
-  if(freeRare){ leverAnim.pendingKind=rollRare(); } else { leverAnim.pendingKind=rollTrop(); }
+  if(useCoupon){ G.freePulls--; SIGN.freePulls=G.freePulls; saveSign(); }
+  G.leverPulls++; G.chapterPulls++;
+  var hint=document.getElementById('hintTip');
+  if(hint&&!G.guide.active) hint.style.display='none';
+  var rolled;
+  if(G.guide.active){
+    var script=['infantry','infantry','archer'];
+    rolled= script[G.guide.pulls]||rollTrop();
+    G.guide.pulls++;
+    if(hint&&G.guide.pulls===1) hint.textContent='再抽一只橘猫兵，两只一样的会自动合成！';
+    else if(hint&&G.guide.pulls>=2) hint.textContent='继续抽猫，守住鱼干仓库！';
+  }
+  else if(freeRare){ rolled=rollRare(); }
+  else { rolled=rollTrop(); }
   leverAnim.freeRoll=freeRare;
-  leverAnim.active=true; leverAnim.t=0; leverAnim.phase='down';
-  AudioFX.clickLever();
+  if(leverAnim.active){ leverAnim.pendingList.push(rolled); }
+  else { leverAnim.pendingKind=rolled; leverAnim.active=true; leverAnim.t=0; leverAnim.phase='down'; }
+  AudioFX.clickLever(); AudioFX.ratchet();
   updateHUD();
 }
 function freeLeverFromAd(){ adReward('freeLever','免费抽 · 必出稀有（骑猫骑士以上）'); tryPull(true); }
@@ -595,11 +809,28 @@ function startWave(){
   G.wave++;
   var c=waveConfig(G.wave);
   G.enemiesLeftToSpawn=c.count;
+  G.spawnedThisWave=0; G.bossSpawned=false;
+  if(waveInChapter(G.wave)===1) G.chapterPulls=0;
+  if(waveInChapter(G.wave)===10) G.enemiesLeftToSpawn=6;
   G.spawnInterval=c.interval;
   G.waveActive=true; G.spawnTimer=1.0;
   document.getElementById('waveNum').textContent=G.wave;
   AudioFX.wave();
   saveBest(G.wave);
+}
+function makeElite(rec,g){
+  rec.hp*=4; rec.maxhp*=4; rec.atk=Math.round(rec.atk*1.5); rec.speed*=1.35; rec.elite=true;
+  g.scale.multiplyScalar(1.3);
+  var ring=new THREE.Mesh(new THREE.RingGeometry(0.42,0.58,20),new THREE.MeshBasicMaterial({color:0xffd700,side:THREE.DoubleSide}));
+  ring.rotation.x=-Math.PI/2; ring.position.y=0.03; g.add(ring);
+}
+function makeBoss(rec,g){
+  rec.hp*=22; rec.maxhp*=22; rec.atk*=3; rec.speed*=0.75; rec.boss=true;
+  g.scale.multiplyScalar(2.1);
+  var crown=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.24,0.16,8),new THREE.MeshLambertMaterial({color:0xffd700,emissive:0x443300}));
+  crown.position.set(0,1.08,0.25); g.add(crown);
+  var cape=new THREE.Mesh(new THREE.BoxGeometry(0.7,0.8,0.08),new THREE.MeshLambertMaterial({color:0x7a1020}));
+  cape.position.set(0,0.55,-0.42); cape.rotation.x=0.2; g.add(cape);
 }
 function spawnEnemy(){
   var c=waveConfig(G.wave);
@@ -617,6 +848,10 @@ function spawnEnemy(){
   m.rotation.y=Math.PI; // 面向 -X
   var rec={g:m,kind:t.name,hp:t.hp*c.hpMul,maxhp:t.hp*c.hpMul,atk:t.atk*c.atkMul,speed:t.speed*c.speedMul,range:t.range,
     atkCd:0,flash:0,bobT:Math.random()*6,barBg:null,barFill:null};
+  G.spawnedThisWave++;
+  var wicNow=waveInChapter(G.wave);
+  if(wicNow===10 && !G.bossSpawned){ G.bossSpawned=true; makeBoss(rec,m); }
+  else if(wicNow===5 && G.spawnedThisWave%3===1){ makeElite(rec,m); }
   var barBg=new THREE.Mesh(new THREE.PlaneGeometry(1.0,0.14),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.5,side:THREE.DoubleSide}));
   var barFill=new THREE.Mesh(new THREE.PlaneGeometry(0.92,0.09),new THREE.MeshBasicMaterial({color:0xff5a5a,side:THREE.DoubleSide}));
   barBg.position.y=2.0; barFill.position.set(0,2.0,0.02); m.add(barBg); m.add(barFill); rec.barBg=barBg; rec.barFill=barFill;
@@ -624,11 +859,20 @@ function spawnEnemy(){
 }
 function damageTarget(rec,amount,from){
   rec.hp-=amount; rec.flash=0.12;
-  if(rec.flash>0){ rec.g.traverse(function(o){ if(o.material&&o.material.emissive){o.material.emissive.setHex(0x550000);} }); }
   if(rec.hp<=0) kill(rec);
 }
 function updateFlashes(dt){
-  function decay(arr){ for(var i=0;i<arr.length;i++){ var r=arr[i]; if(r.flash>0){ r.flash-=dt; if(r.flash<=0){ r.flash=0; r.g.traverse(function(o){ if(o.material&&o.material.emissive) o.material.emissive.setHex(0x000000); }); } } } }
+  function decay(arr){
+    for(var i=0;i<arr.length;i++){
+      var r=arr[i];
+      if(r.flash>0){
+        r.flash-=dt;
+        var hex=r.flash>0?0x555555:0x000000;
+        r.g.traverse(function(o){ if(o.material&&o.material.emissive) o.material.emissive.setHex(hex); });
+        if(r.flash<0) r.flash=0;
+      }
+    }
+  }
   decay(soldiers); decay(enemies);
 }
 function kill(rec){
@@ -642,6 +886,8 @@ function kill(rec){
   scene.add(ghost);
   floaters.push({type:'dissolve',g:ghost,mats:fadeMats,t0:G.time,life:0.5,kind:rec.kind});
   if(wasEnemy){
+    if(rec.elite){ G.buffUntil=G.time+10; showFloatText(rec.g.position,'攻速+50%!','#ffd76e'); }
+    if(rec.boss){ var bb=50*chapterCoinMult(chapterOf(G.wave)); G.coins+=bb; showFloatText(rec.g.position,'击杀鼠王 +'+bb,'#ffd76e'); updateHUD(); }
     dropCoin(rec.g.position);
     AudioFX.kill();
   }
@@ -656,7 +902,7 @@ function dropCoin(pos){
   mesh.position.set(pos.x,0.4,pos.z);
   mesh.rotation.z=Math.random()*3;
   scene.add(mesh);
-  var amount=3+Math.floor(Math.random()*3);
+  var amount=(3+Math.floor(Math.random()*3))*chapterCoinMult(chapterOf(G.wave));
   if(G.time<G.doubleUntil) amount*=2;
   G.coins+=amount;
   AudioFX.coin();
@@ -709,13 +955,19 @@ function updateSoldiers(dt){
       acting=true;
       s.g.rotation.y=0;
       if(s.atkCd<=0){
-        s.atkCd= s.kind==='archer'?1.1: (s.kind==='cavalry'?0.9:0.8);
+        s.atkCd= (s.kind==='archer'?1.1: (s.kind==='cavalry'?0.9:0.8))*(G.time<G.buffUntil?0.67:1);
         if(s.kind==='archer'){
           var targetPos=enemy.rec.g.position.clone(); targetPos.y+=0.9;
-          fireArrow(s.g.position.clone().setY(0.9), targetPos, enemy.rec, s.atk);
+          var aDmg=s.atk; if(SIGN.robinSkin&&Math.random()<0.05) aDmg*=3;
+          fireArrow(s.g.position.clone().setY(0.9), targetPos, enemy.rec, aDmg);
           AudioFX.attack();
         } else {
           enemy.rec.hp-=s.atk; enemy.rec.flash=0.1;
+          if(s.kind==='infantry'&&SIGN.monkeySkin){
+            var sweep=[];
+            for(var sj=0;sj<enemies.length;sj++){ var se=enemies[sj]; if(se!==enemy.rec&&se.g.position.distanceTo(enemy.rec.g.position)<1.3) sweep.push(se); }
+            for(var sk=0;sk<sweep.length;sk++){ sweep[sk].hp-=s.atk; sweep[sk].flash=0.1; if(sweep[sk].hp<=0) kill(sweep[sk]); }
+          }
           if(s.kind==='cavalry'){ enemy.rec.g.position.x+=0.6; }
           if(s.kind==='giant'){
             for(var j=0;j<enemies.length;j++){
@@ -738,6 +990,7 @@ function updateSoldiers(dt){
       if(s.g.userData.arms.r) s.g.userData.arms.r.rotation.x=-1.4*Math.sin(Math.min(1,s.animAtk/0.25)*Math.PI);
     }
     if(s.g.userData.horseLegs){ for(var h=0;h<s.g.userData.horseLegs.length;h++){ s.g.userData.horseLegs[h].rotation.x=Math.sin(s.animT*1.2)*0.4*(h%2?1:-1);} }
+    if(s.fxRing) s.fxRing.rotation.y+=dt*2.5;
     s.barFill.scale.x=Math.max(0.02,s.hp/s.maxhp);
     s.barFill.position.x=-0.46*(1-s.hp/s.maxhp)*0.92;
     billboard(s.barBg); billboard(s.barFill);
@@ -805,6 +1058,11 @@ function updateFloaters(dt){
     } else if(f.type==='coin'){
       f.g.position.y+=dt*1.2; f.g.rotation.y+=dt*6;
       if(age>f.life){ scene.remove(f.g); floaters.splice(i,1); }
+    } else if(f.type==='particle'){
+      f.g.position.x+=f.vx*dt; f.g.position.y+=f.vy*dt; f.g.position.z+=f.vz*dt;
+      f.vy-=3*dt;
+      var pk=Math.max(0.1,1-age/f.life); f.g.scale.set(pk,pk,pk);
+      if(age>=f.life){ scene.remove(f.g); floaters.splice(i,1); }
     } else if(f.type==='text'){
       f.g.position.y+=dt*1.5;
       if(f.g.material) f.g.material.opacity=Math.max(0,1-age/f.life);
@@ -860,8 +1118,14 @@ function updateLever(dt){
     } else if(leverAnim.phase==='up'){
       leverMachine.pivot.rotation.x=THREE.MathUtils.lerp(0.75,-0.5,Math.min(1,leverAnim.t/0.22));
       if(leverAnim.t>=0.22){
-        leverAnim.active=false;
-        G.spawnQueue.push({kind:leverAnim.pendingKind,tier:1});
+        var pt=1; if(SIGN.goldenLever&&Math.random()<0.10) pt=2;
+        G.spawnQueue.push({kind:leverAnim.pendingKind,tier:pt});
+        if(leverAnim.pendingList.length>0){
+          leverAnim.pendingKind=leverAnim.pendingList.shift();
+          leverAnim.active=true; leverAnim.t=0; leverAnim.phase='down';
+        } else {
+          leverAnim.active=false;
+        }
         updateHUD();
       }
     }
@@ -892,7 +1156,8 @@ function updateWaves(dt){
       G.waveIntermit=(G.waveIntermit||0)+dt;
       if(G.waveIntermit>2.2){
         G.waveIntermit=0;
-        var reward=20+G.wave*6; if(G.time<G.doubleUntil) reward*=2;
+        if(waveInChapter(G.wave)===10){ openChapterModal(); return; }
+        var reward=Math.round((20+G.wave*6)*chapterCoinMult(chapterOf(G.wave))); if(G.time<G.doubleUntil) reward*=2;
         G.coins+=reward;
         flashReward('过波奖励 +'+reward+' 金币');
         startWave();
@@ -922,7 +1187,10 @@ function updateHUD(){
   bf.style.width=(hpFrac*100)+'%';
   bf.style.background= hpFrac>0.5 ? 'linear-gradient(90deg,#57d163,#a6f588)' : 'linear-gradient(90deg,#ff5a5a,#ff8a5a)';
   document.getElementById('baseBarText').textContent='鱼干仓库 '+Math.max(0,Math.ceil(G.baseHP))+'/'+G.baseMaxHP;
-  document.getElementById('waveNum').textContent=G.wave||1;
+  var cnEl=document.getElementById('chapNum'); if(cnEl) cnEl.textContent=chapterOf(G.wave||1);
+  document.getElementById('waveNum').textContent=waveInChapter(G.wave||1);
+  var btEl=document.getElementById('buffTip');
+  if(btEl){ if(G.time<G.buffUntil){ btEl.style.display='block'; btEl.textContent='⚡ 攻速+50% · '+Math.ceil(G.buffUntil-G.time)+'s'; } else btEl.style.display='none'; }
   var lc=document.getElementById('leverCost');
   if(lc) lc.textContent=leverPriceNow();
   document.querySelectorAll('.shopItem').forEach(function(el){
@@ -977,6 +1245,7 @@ function renderCodex(){
 /* ---------- 离线收益 ---------- */
 var CD_LAST_EXIT='cd_last_exit', CD_COINS='cd_coins';
 var offlineRestored=false;
+var offlinePending=false;
 var offlineSaveTimer=0;
 function saveOfflineData(){
   try{
@@ -997,7 +1266,7 @@ function showOfflineModal(){
   try{ lastExit=parseInt(localStorage.getItem(CD_LAST_EXIT)||'0',10)||0; }catch(e){ lastExit=0; }
   if(!lastExit) return;
   var awaySec=(Date.now()-lastExit)/1000;
-  var gain=Math.min(Math.floor(awaySec/60)*8, 960);
+  var gain=Math.min(Math.floor(awaySec/60)*8, 8*(120+(SIGN.offlineBonusMin||0)));
   if(awaySec>=60 && gain>0){
     var mask=document.getElementById('offlineMask');
     if(!mask) return;
@@ -1033,6 +1302,47 @@ document.addEventListener('visibilitychange',function(){
 });
 window.addEventListener('beforeunload',function(){ saveOfflineData(); });
 
+/* ---------- 章节结算 ---------- */
+function openChapterModal(){
+  var ch=chapterOf(G.wave);
+  G.pendingChapterReward=Math.round(100*Math.pow(1.5,ch-1));
+  G.chapterPause=true;
+  document.getElementById('chapterTitle').textContent='第 '+ch+' 章 · 通关！';
+  document.getElementById('chapterRewardText').textContent='章节奖励 '+G.pendingChapterReward+' 局外金币';
+  document.getElementById('chapterMask').classList.remove('hidden');
+  AudioFX.fanfare();
+}
+function claimChapter(mult){
+  if(!G.chapterPause) return;
+  G.coins+=G.pendingChapterReward*(mult||1);
+  G.pendingChapterReward=0;
+  G.chapterPause=false;
+  G.chapterPulls=0;
+  document.getElementById('chapterMask').classList.add('hidden');
+  flashReward('章节奖励已领取');
+  startWave();
+  updateHUD();
+}
+
+/* ---------- 开局引导 ---------- */
+var GUIDE_KEY='cd_guide_done';
+function guideIsDone(){ try{ return localStorage.getItem(GUIDE_KEY)==='1'; }catch(e){ return true; } }
+function startGuide(){
+  G.guide={active:true,t:0,pulls:0,merged:false};
+  G.coins=Math.max(G.coins,300);
+  var hint=document.getElementById('hintTip');
+  if(hint){ hint.textContent='👆 连点右侧拉杆，抽你的第一只猫！'; hint.style.display='block'; }
+  updateHUD();
+}
+function endGuide(){
+  if(!G.guide.active) return;
+  G.guide.active=false;
+  try{ localStorage.setItem(GUIDE_KEY,'1'); }catch(e){}
+  var hint=document.getElementById('hintTip');
+  if(hint) hint.style.display='none';
+  if(offlinePending){ offlinePending=false; showOfflineModal(); }
+}
+
 /* ---------- 结束 / 复活 ---------- */
 var overMask=document.getElementById('overMask');
 function gameOver(){
@@ -1048,8 +1358,11 @@ function restart(){
   floaters.forEach(function(f){ if(f.g) scene.remove(f.g); }); floaters=[];
   G.over=false; G.running=true; G.wave=0; G.waveActive=false; G.waveIntermit=0;
   G.baseHP=G.baseMaxHP=100; G.coins=60; G.leverCost=10; G.leverPulls=0; G.doubleUntil=0;
+  G.chapterPulls=0; G.buffUntil=0; G.chapterPause=false; G.spawnedThisWave=0; G.bossSpawned=false;
+  document.getElementById('chapterMask').classList.add('hidden');
   G.up={lever:0,troop:0,base:0}; G.spawnQueue=[];
   overMask.classList.add('hidden');
+  leverAnim.active=false; leverAnim.pendingList=[];
   startWave();
   updateHUD();
 }
@@ -1060,7 +1373,8 @@ function loop(ts){
   requestAnimationFrame(loop);
   var t=ts/1000; var dt=Math.min(0.05, t-lastT||0.016); lastT=t;
   G.time+=dt;
-  if(!G.over){
+  if(G.guide.active){ G.guide.t+=dt; if(G.guide.t>=15) endGuide(); }
+  if(!G.over && !G.chapterPause){
     updateWaves(dt);
     updateDeploy(dt);
     updateSoldiers(dt);
@@ -1085,19 +1399,24 @@ function loop(ts){
 
 /* ---------- 输入 ---------- */
 function attachLeverPress(){
-  var cx=0, cy=0;
-  var hitX0=0,hitX1=0,hitY0=0,hitY1=0;
-  function down(ev){
-    // 命中区须在事件时按当前 W/H 计算（启动时 bindUI 先于 fit，捕获会得到 NaN）
-    hitX0=W*0.5; hitX1=W; hitY0=H*0.5; hitY1=H;
+  var holdTimer=null;
+  function inZone(ev){
+    // 命中区在事件时按当前 W/H 计算（启动时 bindUI 先于 fit，捕获会得到 NaN）
     var x=(ev.touches?ev.touches[0]:ev).clientX, y=(ev.touches?ev.touches[0]:ev).clientY;
     var rct=stage.getBoundingClientRect(); x-=rct.left; y-=rct.top;
-    if(x>hitX0&&x<hitX1&&y>hitY0&&y<hitY1){
-      try{ AudioFX.init(); AudioFX.startBGM(); }catch(e){}
-      tryPull(false);
-    }
+    return x>W*0.5 && x<W && y>H*0.5 && y<H;
   }
+  function down(ev){
+    if(!inZone(ev)) return;
+    try{ AudioFX.init(); AudioFX.startBGM(); }catch(e){}
+    tryPull(false);
+    if(holdTimer) clearInterval(holdTimer);
+    holdTimer=setInterval(function(){ tryPull(false); },480);
+  }
+  function up(){ if(holdTimer){ clearInterval(holdTimer); holdTimer=null; } }
   window.addEventListener('pointerdown',down);
+  window.addEventListener('pointerup',up);
+  window.addEventListener('pointercancel',up);
 }
 
 /* ---------- UI 绑定 ---------- */
@@ -1105,6 +1424,7 @@ function bindUI(){
   document.getElementById('btnStart').addEventListener('click',function(){
     document.getElementById('startMask').classList.add('hidden');
     if(!G.running){ G.running=true; startWave(); }
+    if(!guideIsDone()) startGuide();
     G.waveIntermit=0;
     AudioFX.init(); AudioFX.startBGM(); updateHUD();
   });
@@ -1126,6 +1446,15 @@ function bindUI(){
   });
   document.getElementById('btnRestart').addEventListener('click',restart);
   document.getElementById('btnRespawn').addEventListener('click',reviveFromAd);
+  document.getElementById('btnSignin').addEventListener('click',function(){ renderSignin(); document.getElementById('signinMask').classList.remove('hidden'); });
+  document.getElementById('signinClose').addEventListener('click',function(){ document.getElementById('signinMask').classList.add('hidden'); });
+  document.getElementById('signinMask').addEventListener('click',function(e){ if(e.target.id==='signinMask') this.classList.add('hidden'); });
+  document.getElementById('btnSignClaim').addEventListener('click',function(){ claimSignin(false); });
+  document.getElementById('btnSignDouble').addEventListener('click',function(){ if(!canClaimToday()){ showToast('今天已经领过啦'); return; } simulateAd(this,'signin',function(){ claimSignin(true); }); });
+  document.getElementById('btnSignMakeup').addEventListener('click',function(){ simulateAd(this,'signin',function(){ makeupSignin(); }); });
+  document.getElementById('btnPaw').addEventListener('click',usePaw);
+  document.getElementById('btnChapterClaim').addEventListener('click',function(){ claimChapter(1); });
+  document.getElementById('btnChapterTriple').addEventListener('click',function(){ simulateAd(this,'chapter',function(){ claimChapter(3); }); });
   var extra=document.createElement('div'); extra.className='shopTitle'; extra.textContent='限时强化（广告）';
   var d=document.createElement('button'); d.className='shopItem'; d.innerHTML='<span>双倍金币 60s</span><span class="cost">广告</span>';
   d.addEventListener('click',doubleCoinsFromAd);
@@ -1148,8 +1477,11 @@ priceTag.innerHTML='拉杆 <span id="leverCost">10</span>';
 stage.appendChild(priceTag);
 // 离线恢复（在 reset 之后执行一次）
 restoreOfflineData();
+syncSignToGame();
+if(SIGN.goldenLever) applyGoldenLever();
 updateHUD();
-// 离线弹窗
-showOfflineModal();
+// 离线弹窗（引导未完成时先压住，引导结束再弹，保证开局 15 秒无弹窗打断）
+if(guideIsDone()) showOfflineModal(); else offlinePending=true;
 requestAnimationFrame(loop);
+window.__CD={G:G,TROOPS:TROOPS,get soldiers(){return soldiers;},get enemies(){return enemies;},spawnSoldier:spawnSoldier,startWave:startWave,tryPull:tryPull,tryMerge:tryMerge,leverPriceNow:leverPriceNow,chapterOf:chapterOf,waveInChapter:waveInChapter,claimChapter:claimChapter,claimSignin:claimSignin,makeupSignin:makeupSignin,usePaw:usePaw,renderSignin:renderSignin,getSIGN:function(){return SIGN;}};
 })();
