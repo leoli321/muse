@@ -140,15 +140,19 @@ const PAL = {
   S:{main:'#b9cdd8',dark:'#8aa3b4',light:'#dcebf3'},
   G:{main:'#9aa5b1',dark:'#74808d',light:'#c3ccd4'},
   R:{main:'#ef6461',dark:'#cd423f',light:'#ff9d9a'},
-  Y:{main:'#ffd94d',dark:'#e3b92b',light:'#ffe98a'}
+  Y:{main:'#ffd94d',dark:'#e3b92b',light:'#ffe98a'},
+  M:{main:'#57c7a3',dark:'#359e7d',light:'#a9e9d2'},
+  B:{main:'#57b6f2',dark:'#2f8fd0',light:'#a8ddff'},
+  V:{main:'#a678e8',dark:'#7d4fc9',light:'#d2b6ff'},
+  C:{main:'#ef5d8f',dark:'#cf3a6e',light:'#ffa4c0'}
 };
 /* 关卡：字符串矩阵，'.' 为空；chunk=弹药分包大小范围；belt=传送带槽位 */
 const LEVELS = [
  { name:'橘猫头', belt:5, chunk:[5,8], rows:[
-   "O........O",
+   "O...MM...O",
    "OPO....OPO",
    "OOOOOOOOOO",
-   "OO.OOOO.OO",
+   "OOMOOOOMOO",
    "OOOOOOOOOO",
    "OOOPPPPOOO",
    ".OOOPPOOO.",
@@ -165,18 +169,18 @@ const LEVELS = [
    "..SSSSSSSSS....",
    "....SSSSS......"]},
  { name:'猫爪印', belt:5, chunk:[4,6], rows:[
-   ".PPP.....PPP.",
-   "PPPPP...PPPPP",
-   "PPPPP...PPPPP",
-   ".PPP.....PPP.",
-   "...PPP.PPP...",
+   ".CCC.....CCC.",
+   "CCCCC...CCCCC",
+   "CCCCC...CCCCC",
+   ".CCC.....CCC.",
+   "...CCC.CCC...",
    "...PPPPPPP...",
    "...PPPPPPP...",
    "....PPPPP....",
    "..PPPPPPPPP..",
    ".PPPPPPPPPPP.",
    "PPPPWWWWPPPPP",
-   ".PPPPWWPPPPP."]},
+   "MPPPPWWPPPPPM"]},
  { name:'奶猫', belt:5, chunk:[3,6], rows:[
    ".W......W...",
    ".WP....PW...",
@@ -192,7 +196,7 @@ const LEVELS = [
    "WWPWWWWPWWOO",
    ".WWWWWWWW..."]},
  { name:'小老鼠', belt:5, chunk:[3,5], rows:[
-   "...GG....GG...",
+   "...GGBB..GG...",
    "..GPPG..GPPG..",
    "..GGGGGGGGG...",
    ".GGGGGGGGGGG..",
@@ -204,7 +208,7 @@ const LEVELS = [
    ".GGGGGGGGGGGPP",
    "GGGGGGGGGGGG.P"]},
  { name:'双猫图', belt:5, chunk:[3,5], rows:[
-   "O.....O..G.....G",
+   "O..V..O..G..V..G",
    "OPOOOPO..GPGGGPG",
    "OOOOOOO..GGGGGGG",
    "OOKOKOO..GGKGKGG",
