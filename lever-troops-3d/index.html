@@ -28,7 +28,7 @@ html,body{width:100%;height:100%;background:#0b1020;overflow:hidden;font-family:
 #baseBarText{position:absolute;left:0;right:0;top:-2px;text-align:center;font-size:9px;line-height:14px;color:#eafbe4;text-shadow:0 1px 2px #000}
 
 .rewardTip{position:absolute;top:76px;left:12px;font-size:12px;color:#ffd76e;font-weight:700;opacity:0;transition:opacity .3s}
-.hintTip{position:absolute;bottom:96px;left:50%;transform:translateX(-50%);font-size:13px;color:#fff;background:rgba(10,16,32,.6);padding:6px 14px;border-radius:12px;animation:hintPulse 1.6s infinite}
+#hintTip{position:absolute;bottom:96px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;color:#fff;background:rgba(10,16,32,.6);padding:6px 14px;border-radius:12px;animation:hintPulse 1.6s infinite}
 @keyframes hintPulse{0%,100%{opacity:.55}50%{opacity:1}}
 
 /* 商店 */
@@ -193,9 +193,9 @@ renderer.outputEncoding=THREE.sRGBEncoding;
 var scene=new THREE.Scene();
 scene.background=new THREE.Color(0x0b1020);
 scene.fog=new THREE.Fog(0x141d38,30,86);
-var camera=new THREE.PerspectiveCamera(46,9/16,0.1,200);
-camera.position.set(0,15,14);
-camera.lookAt(0,0.5,0);
+var camera=new THREE.PerspectiveCamera(60,9/16,0.1,200);
+camera.position.set(-1.5,21,20);
+camera.lookAt(-1.5,0.5,0);
 
 /* 光照 */
 scene.add(new THREE.AmbientLight(0x8a97c0,0.9));
@@ -421,6 +421,7 @@ var AudioFX=(function(){
     var idx=melody[bgmStep%melody.length];
     if(idx<0){ /* 休止 */ return; }
     var f=PENTA[idx];
+    if(!f) return; // 旋律表含越界下标时跳过该音，避免 pluck(undefined) 抛错
     if(bgmStep%8===0) pluck(f/2,0.05); // 低音垫
     pluck(f,0.07);
   }
@@ -673,7 +674,7 @@ function updateSoldiers(dt){
       for(var fi=0;fi<enemies.length;fi++){
         if(enemies[fi].g.position.x>s.g.position.x-0.5 && (!front||enemies[fi].g.position.x<front.g.position.x)) front=enemies[fi];
       }
-      if(front && front.g.position.x>s.g.position.x+0.3) s.g.position.x=front.g.position.x-0.3;
+      if(front && s.g.position.x>front.g.position.x-0.3) s.g.position.x=front.g.position.x-0.3;
       if(s.g.position.x>28) s.g.position.x=28;
     }
     var acting=false;
@@ -917,8 +918,10 @@ function updateHUD(){
   // 商店按钮
   document.querySelectorAll('.shopItem').forEach(function(el){
     var key=el.getAttribute('data-up');
-    el.querySelector('.lv').textContent='Lv.'+G.up[key];
-    el.querySelector('.cost').textContent=shopCostText(key);
+    if(!key) return; // 广告位按钮（无 data-up）不参与升级项刷新
+    var lvEl=el.querySelector('.lv'), costEl=el.querySelector('.cost');
+    if(lvEl) lvEl.textContent='Lv.'+G.up[key];
+    if(costEl) costEl.textContent=shopCostText(key);
     var cost=shopCost(key);
     el.classList.toggle('off', G.coins<cost || G.up[key]>=99);
   });
@@ -1003,11 +1006,11 @@ function loop(ts){
 var leverEl=null;
 function attachLeverPress(){
   // 点住拉杆（canvas 下半部右侧 / 拉杆机位置）触发
-  var cx=W*0.72, cy=H*0.78;
-  var hitX0=W*0.5,hitX1=W,hitY0=H*0.5,hitY1=H;
   function down(ev){
-    var x=(ev.touches?ev.touches[0]:ev).clientX, y=(ev.touches?ev.touches[0]:ev).clientY;
-    x-=stage.offsetLeft; y-=stage.offsetTop;
+    var hitX0=W*0.5,hitX1=W,hitY0=H*0.5,hitY1=H; // 每次按下时按当前 W/H 计算（fit 可能已改尺寸）
+    var p=(ev.touches?ev.touches[0]:ev);
+    var r=stage.getBoundingClientRect(); // 用视觉矩形换算，兼容居中 transform 与黑边
+    var x=p.clientX-r.left, y=p.clientY-r.top;
     if(x>hitX0&&x<hitX1&&y>hitY0&&y<hitY1){
       try{ AudioFX.init(); AudioFX.startBGM(); }catch(e){ /* 无音频环境静默 */ }
       tryPull(false);
