@@ -1,0 +1,2032 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#FFF4E4">
+<title>猫大厨开餐厅 · 独立 HTML5 3D 版</title>
+<script src="three.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%;
+    background: radial-gradient(circle at 50% 25%, #FFF8EE 0%, #F4DAB8 100%);
+    font-family: "PingFang SC", "Hiragino Maru Gothic ProN", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #442614;
+    overflow: hidden; touch-action: none; overscroll-behavior: none;
+    user-select: none; -webkit-user-select: none;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #app {
+    position: relative;
+    width: min(100vw, 100vh * 9 / 16);
+    height: min(100vh, 100vw * 16 / 9);
+    width: min(100vw, 100dvh * 9 / 16);
+    height: min(100dvh, 100vw * 16 / 9);
+    background: #FFF6E9;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 20px 52px rgba(100, 60, 28, 0.28), 0 0 0 2px rgba(235, 200, 160, 0.85);
+  }
+  @media (max-width: 560px) {
+    #app { width: 100vw; height: 100dvh; border-radius: 0; box-shadow: none; }
+  }
+  #gl-wrap { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #gl-wrap canvas { display: block; width: 100% !important; height: 100% !important; }
+
+  /* 顶部 HUD */
+  #topbar {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 20;
+    padding: 8px 10px 6px;
+    background: linear-gradient(180deg, rgba(255,253,249,0.96) 0%, rgba(251,240,224,0.94) 100%);
+    border-bottom: 2.5px solid #DFB788;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .top-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 9px; border-radius: 999px;
+    font-weight: 800; font-size: 13px; line-height: 1.1;
+    background: #FFF7E2; border: 2px solid #E2B35A;
+    box-shadow: 0 2px 0 #C89336;
+    white-space: nowrap;
+  }
+  .pill.pink { background: #FFF0F5; border-color: #EC98B4; box-shadow: 0 2px 0 #D27997; }
+  .pill.urgent { background: #FFE0DB; border-color: #E55342; color: #C93022; animation: pulse 0.55s infinite alternate; }
+  @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+
+  .hearts { display: inline-flex; gap: 2px; font-size: 14px; letter-spacing: -1px; }
+  .goal-box { flex: 1; min-width: 90px; max-width: 145px; }
+  .goal-text { font-size: 11.5px; font-weight: 800; color: #442614; display: flex; justify-content: space-between; margin-bottom: 2px; }
+  .bar-track { height: 8px; background: rgba(68,38,20,0.14); border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #F5A623, #FFD15C); transition: width 0.2s; }
+  .bar-fill.done { background: linear-gradient(90deg, #3BB264, #6AE092); }
+
+  .icon-btn {
+    width: 34px; height: 34px; border-radius: 10px; border: 2px solid #CFA578;
+    background: linear-gradient(180deg, #FFFFFF, #F6E7D4);
+    box-shadow: 0 2.5px 0 #B88B5D;
+    font-size: 15px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    color: #442614; font-weight: 800; flex-shrink: 0;
+  }
+  .icon-btn:active { transform: translateY(2px); box-shadow: none; }
+  .time-strip { height: 5px; width: 100%; background: rgba(68,38,20,0.12); border-radius: 999px; overflow: hidden; }
+  .time-fill { height: 100%; background: #42B066; transition: width 0.15s linear; }
+  .time-fill.urgent { background: #E55342; }
+
+  /* 连击徽章 */
+  #combo-badge {
+    position: absolute; top: 76px; left: 50%; transform: translateX(-50%); z-index: 18;
+    padding: 4px 14px; border-radius: 999px;
+    background: linear-gradient(180deg, #FFF7CC, #FFD966);
+    border: 2px solid #D98A16; box-shadow: 0 3px 0 #B36B08;
+    font-size: 13px; font-weight: 900; color: #8C4100;
+    pointer-events: none; display: none;
+  }
+
+  /* 3D 投影悬浮标签层 */
+  #world-ui { position: absolute; inset: 0; z-index: 12; pointer-events: none; overflow: hidden; }
+  .bubble-btn {
+    position: absolute; transform: translate(-50%, -100%);
+    pointer-events: auto; cursor: pointer;
+    background: rgba(255, 253, 249, 0.96);
+    border: 2.5px solid #EE6888; border-radius: 16px;
+    padding: 4px 8px 5px; min-width: 72px;
+    box-shadow: 0 4px 12px rgba(68, 38, 20, 0.22), 0 3px 0 #C44A6A;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    transition: transform 0.12s;
+  }
+  .bubble-btn:active { transform: translate(-50%, -96%) scale(0.95); }
+  .bubble-btn.ready { border-color: #42B066; box-shadow: 0 4px 14px rgba(66,176,102,0.35), 0 3px 0 #267B4C; animation: bob 0.7s infinite alternate; }
+  .bubble-btn.cooking { border-color: #E8A93C; box-shadow: 0 3px 10px rgba(68,38,20,0.16), 0 2px 0 #B87A14; }
+  @keyframes bob { from { margin-top: 0; } to { margin-top: -5px; } }
+  .bubble-dishes { font-size: 18px; line-height: 1.1; display: flex; gap: 4px; align-items: center; }
+  .bubble-tag {
+    font-size: 10.5px; font-weight: 900; color: #FFFFFF;
+    background: #EE6888; padding: 1px 7px; border-radius: 999px;
+  }
+  .bubble-btn.ready .bubble-tag { background: #36A65B; }
+  .bubble-btn.cooking .bubble-tag { background: #E39B1E; }
+  .bubble-pat { width: 58px; height: 5px; background: rgba(68,38,20,0.15); border-radius: 999px; overflow: hidden; margin-top: 1px; }
+  .bubble-pat > i { display: block; height: 100%; border-radius: 999px; }
+
+  .counter-pill {
+    position: absolute; transform: translate(-50%, -50%);
+    pointer-events: auto; cursor: pointer;
+    background: #E2F8EA; border: 2px solid #3AA65E; color: #195E34;
+    box-shadow: 0 2.5px 0 #267B4C;
+    border-radius: 999px; padding: 2px 8px;
+    font-size: 11px; font-weight: 900; white-space: nowrap;
+  }
+  .stove-pill {
+    position: absolute; transform: translate(-50%, -50%);
+    pointer-events: auto; cursor: pointer;
+    background: rgba(255,253,249,0.94); border: 2px solid #D4A373; color: #442614;
+    border-radius: 999px; padding: 2px 8px;
+    font-size: 11px; font-weight: 900; white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(68,38,20,0.18);
+  }
+  .stove-pill.done { background: #42B066; border-color: #FFFFFF; color: #FFFFFF; }
+
+  .eat-pill {
+    position: absolute; transform: translate(-50%, -100%);
+    pointer-events: none;
+    background: rgba(255, 240, 245, 0.94); border: 2px solid #F08CA8;
+    border-radius: 12px; padding: 2px 8px; font-size: 11px; font-weight: 900; color: #B83B60;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+
+  /* 飘字层 */
+  #floats { position: absolute; inset: 0; z-index: 25; pointer-events: none; overflow: hidden; }
+  .float-txt {
+    position: absolute; transform: translate(-50%, -50%);
+    font-size: 16px; font-weight: 900; white-space: nowrap;
+    text-shadow: -2px -2px 0 #FFF, 2px -2px 0 #FFF, -2px 2px 0 #FFF, 2px 2px 0 #FFF, 0 3px 6px rgba(68,38,20,0.22);
+    animation: floatUp 1.3s ease-out forwards;
+  }
+  @keyframes floatUp {
+    0% { opacity: 0; transform: translate(-50%, -30%) scale(0.8); }
+    15% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+    100% { opacity: 0; transform: translate(-50%, -150%) scale(0.95); }
+  }
+
+  /* 底部菜单条 */
+  #bottom-bar {
+    position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 18;
+    background: rgba(255, 252, 246, 0.94);
+    border: 2px solid #DFBA8C; border-radius: 16px;
+    box-shadow: 0 4px 0 #C99E6C, 0 8px 20px rgba(68,38,20,0.16);
+    padding: 6px 8px;
+  }
+  .dish-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .dish-card {
+    background: #FFF4E2; border: 1.5px solid #E5C498; border-radius: 10px;
+    padding: 4px 2px; text-align: center;
+  }
+  .dish-card .em { font-size: 18px; line-height: 1.1; }
+  .dish-card .nm { font-size: 11px; font-weight: 900; color: #442614; margin-top: 1px; }
+  .dish-card .pr { font-size: 10px; font-weight: 800; color: #8C4E14; background: #FFE4B5; border-radius: 999px; margin-top: 2px; padding: 1px 0; }
+  .tip-line {
+    margin-top: 5px; text-align: center; font-size: 11px; font-weight: 800;
+    color: #8C3B54; background: #FFEBF0; border-radius: 999px; padding: 2px 8px;
+  }
+
+  /* 通用 3D 弹窗（开始 / 暂停 / 结算 / 失败） */
+  .overlay {
+    position: absolute; inset: 0; z-index: 40;
+    background: rgba(255, 247, 236, 0.84);
+    backdrop-filter: blur(4px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 16px;
+  }
+  #ov-menu {
+    background: linear-gradient(180deg, rgba(255,248,238,0.88) 0%, rgba(255,248,238,0) 24%, rgba(255,248,238,0) 56%, rgba(255,246,234,0.94) 76%);
+    backdrop-filter: none;
+    justify-content: space-between;
+    padding: 20px 16px 18px;
+  }
+  .hero-header { text-align: center; pointer-events: none; }
+  .hero-title {
+    font-size: 32px; font-weight: 900; color: #6E3A1B;
+    text-shadow: -3px -3px 0 #FFF, 3px -3px 0 #FFF, -3px 3px 0 #FFF, 3px 3px 0 #FFF, 0 5px 12px rgba(100,55,20,0.22);
+    letter-spacing: 1px;
+  }
+  .overlay.hidden { display: none; }
+  .card {
+    width: 100%; max-width: 420px;
+    background: linear-gradient(180deg, #FFFFFF 0%, #FFF7EC 100%);
+    border: 2.5px solid #DFB788; border-radius: 22px;
+    box-shadow: 0 7px 0 #C89B6C, 0 16px 36px rgba(68,38,20,0.2);
+    padding: 18px 16px; text-align: center;
+  }
+  .title { font-size: 28px; font-weight: 900; color: #6E3A1B; text-shadow: 0 2px 0 #FFF; }
+  .sub-pill {
+    display: inline-block; margin: 8px 0 12px; padding: 4px 14px; border-radius: 999px;
+    background: #FFE5EE; border: 1.5px solid #EB9BB5; color: #8C3B54;
+    font-size: 12.5px; font-weight: 800;
+  }
+  .guide-list {
+    text-align: left; background: #FFFBF4; border: 1.5px solid #E8CFAF;
+    border-radius: 14px; padding: 10px 12px; margin: 10px 0 14px;
+    font-size: 12.5px; font-weight: 700; color: #6E4931; line-height: 1.7;
+  }
+  .btn-3d {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    border-radius: 16px; padding: 11px 18px; font-size: 16px; font-weight: 900;
+    cursor: pointer; border: 2.5px solid #C4486C;
+    background: linear-gradient(180deg, #FFB5CA, #F57B9D); color: #FFFFFF;
+    box-shadow: 0 5px 0 #C4486C; width: 100%;
+  }
+  .btn-3d:active { transform: translateY(3px); box-shadow: 0 2px 0 #C4486C; }
+  .btn-3d.gold { background: linear-gradient(180deg, #FFF2A6, #F5C342); border-color: #B87810; box-shadow: 0 5px 0 #B87810; color: #442614; }
+  .btn-3d.mint { background: linear-gradient(180deg, #D2F7E2, #8ADBA9); border-color: #358F58; box-shadow: 0 5px 0 #358F58; color: #165430; }
+  .btn-3d.cream { background: linear-gradient(180deg, #FFFFFF, #F8E8D2); border-color: #CFA474; box-shadow: 0 4px 0 #B88B5D; color: #442614; }
+  .btn-3d.disabled { background: #EAE2D7; border-color: #C7B9A8; box-shadow: 0 3px 0 #B8AA98; color: #9C8E80; pointer-events: none; }
+  .btn-row { display: flex; gap: 8px; margin-top: 8px; }
+
+  .shop-list { display: flex; flex-direction: column; gap: 7px; margin: 10px 0; text-align: left; }
+  .shop-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: #FFFBF5; border: 2px solid #E5CFAF; border-radius: 13px; padding: 7px 10px;
+  }
+  .shop-item.can-buy { border-color: #4EB375; }
+  .shop-name { font-size: 13.5px; font-weight: 900; color: #442614; }
+  .shop-desc { font-size: 11px; font-weight: 700; color: #78553B; }
+  .shop-buy {
+    padding: 5px 10px; border-radius: 10px; font-size: 12px; font-weight: 900;
+    border: 2px solid #3C965E; background: #B8ECCD; color: #165430;
+    cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  }
+  .shop-buy.off { background: #EFE7DD; border-color: #CFC2B2; color: #9C8E80; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="gl-wrap"></div>
+
+  <!-- 顶部 HUD（仅营业时清晰展示） -->
+  <div id="topbar" style="display:none;">
+    <div class="top-row">
+      <div class="pill" id="hud-coins">🪙 0</div>
+      <div class="pill pink" id="hud-day">第1天 · 90秒</div>
+      <div class="hearts" id="hud-hearts">❤️❤️❤️❤️❤️</div>
+      <div style="display:flex;gap:5px;">
+        <button class="icon-btn" id="btn-cam" title="切换3D视角">🎥</button>
+        <button class="icon-btn" id="btn-pause" title="暂停">⏸</button>
+        <button class="icon-btn" id="btn-mute" title="静音">🔊</button>
+      </div>
+    </div>
+    <div class="top-row" style="gap:8px;">
+      <span id="hud-goal" style="font-size:12px;font-weight:900;color:#442614;white-space:nowrap;">目标 0/120</span>
+      <div class="bar-track" style="flex:1;"><div class="bar-fill" id="hud-goal-bar" style="width:0%"></div></div>
+      <div class="time-strip" style="width:92px;"><div class="time-fill" id="hud-time-bar" style="width:100%"></div></div>
+    </div>
+  </div>
+
+  <div id="combo-badge">★ 2连击小费加成!</div>
+  <div id="world-ui"></div>
+  <div id="floats"></div>
+
+  <!-- 底部菜单 -->
+  <div id="bottom-bar">
+    <div class="dish-strip" id="dish-strip"></div>
+    <div class="tip-line">点击 3D 桌子/菜泡一键开火 · 点击传菜台或桌子 3D 飞盘上菜 · 可点 🎥 切换立体视角</div>
+  </div>
+
+  <!-- 开始弹窗（透出中央实时旋转 3D 猫咖） -->
+  <div class="overlay" id="ov-menu">
+    <div class="hero-header">
+      <div class="hero-title">🐱 猫大厨开餐厅 3D</div>
+      <div class="sub-pill" style="margin:6px 0 0;box-shadow:0 3px 8px rgba(100,55,20,0.14);">独立 HTML5 WebGL 3D · 一键飞盘上菜 · 连击小费</div>
+    </div>
+    <div class="card" style="padding:14px 14px 15px;">
+      <div id="menu-best" style="font-size:12.5px;font-weight:800;color:#6E4931;margin-bottom:8px;">新店开张！快戴上厨师帽接待第一位 3D 喵客人吧</div>
+      <div class="guide-list" style="margin:0 0 12px;padding:8px 11px;font-size:12px;line-height:1.58;">
+        1. 点 3D 餐桌或菜泡一键开火，菜好自动飞入传菜台<br>
+        2. 点传菜台或对应桌子触发 3D 抛物线飞盘上菜<br>
+        3. 快上菜享连击小费，已内置微信/抖音小游戏一行广告接口
+      </div>
+      <button class="btn-3d" id="btn-start" style="font-size:18px;padding:12px;">开始营业</button>
+    </div>
+  </div>
+
+  <!-- 暂停弹窗 -->
+  <div class="overlay hidden" id="ov-pause">
+    <div class="card">
+      <div class="title" style="font-size:24px;margin-bottom:14px;">营业暂停中</div>
+      <div style="display:flex;flex-direction:column;gap:9px;">
+        <button class="btn-3d" id="btn-resume">继续营业</button>
+        <button class="btn-3d cream" id="btn-restart-day">重开今天</button>
+        <button class="btn-3d cream" id="btn-pause-home">返回主页</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 每日结算 + 商店弹窗 -->
+  <div class="overlay hidden" id="ov-summary">
+    <div class="card">
+      <div class="title" id="sum-title" style="font-size:23px;">第 1 天打烊啦！</div>
+      <div id="sum-stats" style="font-size:13px;font-weight:800;color:#6E4931;margin:6px 0;"></div>
+      <div id="sum-goal" class="sub-pill" style="margin:4px 0 6px;"></div>
+      <div id="sum-wallet" style="font-size:14px;font-weight:900;color:#442614;"></div>
+      <div class="shop-list" id="shop-list"></div>
+      <div class="btn-row">
+        <button class="btn-3d gold" id="btn-ad-double" style="font-size:13px;padding:9px 8px;">看广告双倍收入</button>
+        <button class="btn-3d mint" id="btn-share" style="font-size:13px;padding:9px 8px;width:62%;">分享战绩</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn-3d" id="btn-next-day">开始第 2 天</button>
+        <button class="btn-3d cream" id="btn-sum-home" style="width:46%;font-size:14px;">主页</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 打烊失败弹窗 -->
+  <div class="overlay hidden" id="ov-gameover">
+    <div class="card">
+      <div class="title" style="font-size:26px;">餐厅打烊了… 😿</div>
+      <div id="go-stats" style="font-size:14px;font-weight:800;color:#6E4931;margin:10px 0 14px;line-height:1.6;"></div>
+      <button class="btn-3d gold" id="btn-ad-revive" style="margin-bottom:10px;">看广告复活继续营业 (+3❤)</button>
+      <div class="btn-row">
+        <button class="btn-3d" id="btn-retry">重新开张</button>
+        <button class="btn-3d cream" id="btn-go-home">返回主页</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ★ 一行对接微信 / 抖音小游戏：填入广告位 ID 即可自动适配 wx / tt 平台 */
+const MINI_GAME_CONFIG = { rewardedAdUnitId: "", interstitialAdUnitId: "", bannerAdUnitId: "", shareTitle: "来玩独立 3D 版《猫大厨开餐厅》！" };
+
+/* ==================== 1. Platform 层（微信/抖音/网页自动适配） ==================== */
+const Platform = (() => {
+  const g = typeof globalThis !== "undefined" ? globalThis : {};
+  const miniSdk = (typeof g.tt === "object" && g.tt) ? g.tt : ((typeof g.wx === "object" && g.wx) ? g.wx : null);
+  const name = (typeof g.tt === "object" && g.tt) ? "tt" : ((typeof g.wx === "object" && g.wx) ? "wx" : "web");
+  const cfg = { ...MINI_GAME_CONFIG };
+  let rewardedAd = null, rewardedUnit = "", rewardedResolve = null;
+
+  function configure(next) {
+    if (!next || typeof next !== "object") return { ...cfg };
+    Object.assign(cfg, next);
+    if (next.rewardedAdUnitId !== undefined && next.rewardedAdUnitId !== rewardedUnit) {
+      rewardedAd = null; rewardedUnit = "";
+    }
+    return { ...cfg };
+  }
+
+  const mem = new Map();
+  function storageGet(k) {
+    try {
+      if (miniSdk && miniSdk.getStorageSync) { const v = miniSdk.getStorageSync(k); return v === "" || v === undefined ? null : String(v); }
+      if (g.localStorage) return g.localStorage.getItem(k);
+    } catch (e) {}
+    return mem.has(k) ? mem.get(k) : null;
+  }
+  function storageSet(k, v) {
+    try {
+      if (miniSdk && miniSdk.setStorageSync) { miniSdk.setStorageSync(k, String(v)); return; }
+      if (g.localStorage) { g.localStorage.setItem(k, String(v)); return; }
+    } catch (e) {}
+    mem.set(k, String(v));
+  }
+
+  let audioCtx = null, muted = false;
+  function audioInit() {
+    if (audioCtx) { if (audioCtx.state === "suspended") { try { audioCtx.resume(); } catch (e) {} } return; }
+    try { const AC = g.AudioContext || g.webkitAudioContext; if (AC) audioCtx = new AC(); } catch (e) {}
+  }
+  function play(sfx, boost) {
+    if (!audioCtx || muted) return;
+    const m = boost || 1;
+    const tone = (f, d, tp, v, w, sl) => {
+      const t0 = audioCtx.currentTime + (w || 0);
+      const o = audioCtx.createOscillator(), gn = audioCtx.createGain();
+      o.type = tp || "sine"; o.frequency.setValueAtTime(f * m, t0);
+      if (sl) o.frequency.exponentialRampToValueAtTime(sl * m, t0 + d);
+      gn.gain.setValueAtTime(0.0001, t0);
+      gn.gain.exponentialRampToValueAtTime(v || 0.2, t0 + 0.012);
+      gn.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+      o.connect(gn).connect(audioCtx.destination); o.start(t0); o.stop(t0 + d + 0.04);
+    };
+    if (sfx === "click") tone(720, 0.06, "sine", 0.18, 0, 880);
+    else if (sfx === "cook") { tone(330, 0.09, "triangle", 0.2, 0); tone(270, 0.09, "triangle", 0.18, 0.055); tone(410, 0.12, "triangle", 0.16, 0.11); }
+    else if (sfx === "ding") { tone(1175, 0.15, "sine", 0.22, 0); tone(1568, 0.22, "sine", 0.18, 0.075); }
+    else if (sfx === "serve") { tone(587, 0.09, "triangle", 0.2, 0); tone(880, 0.14, "triangle", 0.2, 0.075); }
+    else if (sfx === "coin") { tone(1047, 0.09, "sine", 0.2, 0); tone(1397, 0.18, "sine", 0.18, 0.065); }
+    else if (sfx === "angry") tone(280, 0.24, "sawtooth", 0.1, 0, 175);
+    else if (sfx === "win") [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.22, "triangle", 0.18, i * 0.085));
+    else if (sfx === "lose") { tone(240, 0.38, "sine", 0.22); tone(175, 0.58, "sine", 0.2, 0.18); }
+  }
+  function vibrate(ms) {
+    if (miniSdk && miniSdk.vibrateShort) { try { miniSdk.vibrateShort({ type: ms > 50 ? "medium" : "light" }); } catch (e) {} return; }
+    if (g.navigator && g.navigator.vibrate) { try { g.navigator.vibrate(ms); } catch (e) {} }
+  }
+  function share(text) {
+    if (miniSdk && miniSdk.shareAppMessage) { try { miniSdk.shareAppMessage({ title: text || cfg.shareTitle }); return true; } catch (e) {} }
+    return false;
+  }
+  function showRewardedAd() {
+    if (!miniSdk || typeof miniSdk.createRewardedVideoAd !== "function" || !cfg.rewardedAdUnitId) {
+      return Promise.resolve({ shown: false, rewarded: false, reason: "not-configured", platform: name });
+    }
+    return new Promise((resolve) => {
+      try {
+        if (!rewardedAd || rewardedUnit !== cfg.rewardedAdUnitId) {
+          rewardedUnit = cfg.rewardedAdUnitId;
+          rewardedAd = miniSdk.createRewardedVideoAd({ adUnitId: cfg.rewardedAdUnitId });
+          if (rewardedAd.onClose) rewardedAd.onClose((res) => { const fn = rewardedResolve; rewardedResolve = null; if (fn) fn({ shown: true, rewarded: !res || !!res.isEnded, platform: name }); });
+          if (rewardedAd.onError) rewardedAd.onError((err) => { const fn = rewardedResolve; rewardedResolve = null; if (fn) fn({ shown: false, rewarded: false, reason: "ad-error", error: err, platform: name }); });
+        }
+        rewardedResolve = resolve;
+        const p = rewardedAd.show();
+        if (p && p.catch) p.catch(() => rewardedAd.load().then(() => rewardedAd.show()).catch(() => { const fn = rewardedResolve; rewardedResolve = null; if (fn) fn({ shown: false, rewarded: false, reason: "load-failed", platform: name }); }));
+      } catch (e) { rewardedResolve = null; resolve({ shown: false, rewarded: false, reason: "exception", platform: name }); }
+    });
+  }
+
+  return {
+    name, configure,
+    storage: { get: storageGet, set: storageSet },
+    audio: { init: audioInit, play, setMuted: v => { muted = !!v; }, isMuted: () => muted, get ctx() { return audioCtx; } },
+    vibrate, share, ads: { showRewardedAd },
+  };
+})();
+
+/* ==================== 1b. 背景音乐（WebAudio 程序合成 · C大调五声 · 拨弦/钢琴感） ==================== */
+/*
+ * 结构：
+ *   masterGain (0.5, 静音时 0) ──► AudioContext.destination
+ *   ├─ melGain (0.42)  主旋律：三角波 + 低通(1400Hz) + 指数衰减包络（拨弦/钢琴感）
+ *   ├─ bassGain (0.5)  低音：正弦波 · 每小节约 1 拍根音，低音区
+ *   └─ padGain  (0.18) 和弦垫：柔和正弦（根/五/八度+三）缓慢包络，轻和弦色
+ * 8 小节无缝循环：旋律 16 拍 · 低音 8 拍 · 和弦 4 拍（全在 C 大调五声音阶上）。
+ * 首次用户交互（「开始营业」）时 start()，之后自动 loop。
+ */
+const BGM = (() => {
+  let master = null, melGain = null, bassGain = null, padGain = null;
+  let timer = null, nextT = 0, started = false;
+  function ac() { return Platform.audio.ctx; }
+
+  // C 大调五声音阶 (C D E G A) 频率表（Hz）
+  const P = f => f; // 恒等，方便读谱
+  // 旋律：8 小节 × 2 拍/小节，每拍一个音（0 = 休止），慢速悠长
+  const melody = [
+    // m1: C E G A 上行
+    P(523.25), P(659.25), P(783.99), P(880.00),
+    // m2: A G E D 下行
+    P(880.00), P(783.99), P(659.25), P(587.33),
+    // m3: E D C -  (C D E) 回落
+    P(659.25), P(587.33), P(523.25), 0,
+    // m4: D E G A - (G A) 扬起
+    P(587.33), P(659.25), P(783.99), P(880.00),
+    // m5: G A G E  (C E G)
+    P(783.99), P(880.00), P(783.99), P(659.25),
+    // m6: D C D E  (D E C)
+    P(587.33), P(523.25), P(587.33), P(659.25),
+    // m7: E D C -  (C D)
+    P(659.25), P(587.33), P(523.25), 0,
+    // m8: D C - -  收束
+    P(587.33), P(523.25), 0, 0,
+  ];
+  // 低音：每 2 拍换根音，8 小节循环（八度低音区）
+  const bass = [P(261.63), P(392.00), P(329.63), P(196.00), P(261.63), P(196.00), P(329.63), P(261.63)];
+  // 和弦垫：每小节 4 拍一个和弦（根+五+八+三 的柔和堆叠），8 小节
+  const chords = [
+    [261.63, 329.63, 392.00, 523.25], // C
+    [392.00, 493.88, 587.33, 783.99], // G
+    [261.63, 392.00, 523.25, 659.25], // C/G
+    [196.00, 329.63, 392.00, 523.25], // G
+    [261.63, 329.63, 392.00, 523.25], // C
+    [392.00, 493.88, 587.33, 783.99], // G
+    [261.63, 392.00, 523.25, 659.25], // C/G
+    [261.63, 329.63, 392.00, 523.25], // C
+  ];
+
+  const BEAT = 0.55;                 // 每拍 0.55s ≈ 109 BPM · 慢速舒缓
+  const LOOP_BEATS = 16;             // 旋律 16 拍 = 8 小节
+  const loopDur = LOOP_BEATS * BEAT;  // 8.8s 循环
+
+  function ensure() {
+    Platform.audio.init();
+    const c = ac();
+    if (!c) return false;
+    if (master) return true;
+    master = c.createGain(); master.gain.value = 0.5; master.connect(c.destination);
+    // 主旋律：三角波 → 低通(1400Hz) → 指数衰减包络（拨弦/钢琴感）
+    melGain = c.createGain(); melGain.gain.value = 0.42;
+    const melLp = c.createBiquadFilter(); melLp.type = "lowpass"; melLp.frequency.value = 1400;
+    melGain.connect(melLp); melLp.connect(master);
+    // 低音：正弦 → master
+    bassGain = c.createGain(); bassGain.gain.value = 0.5; bassGain.connect(master);
+    // 和弦垫：正弦 → 低通(900Hz) → master
+    padGain = c.createGain(); padGain.gain.value = 0.18;
+    const padLp = c.createBiquadFilter(); padLp.type = "lowpass"; padLp.frequency.value = 900;
+    padGain.connect(padLp); padLp.connect(master);
+    return true;
+  }
+
+  function note(freq, when, dur, gainNode, type, vol) {
+    const c = ac(); if (!c) return;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type || "sine"; o.frequency.setValueAtTime(freq, when);
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(vol || 0.2, when + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    o.connect(g); g.connect(gainNode);
+    o.start(when); o.stop(when + dur + 0.05);
+  }
+
+  function scheduleLoop() {
+    const c = ac();
+    if (!c || !started) return;
+    const t0 = nextT;
+    for (let i = 0; i < LOOP_BEATS; i++) {
+      const f = melody[i];
+      if (!f) continue;
+      const when = t0 + i * BEAT;
+      note(f, when, BEAT * 1.7, melGain, "triangle", 0.16); // 拨弦主旋律
+      note(f * 2, when, BEAT * 0.8, melGain, "sine", 0.05); // 八度泛音增钢琴感
+    }
+    for (let i = 0; i < bass.length; i++) note(bass[i], t0 + i * BEAT, BEAT * 1.6, bassGain, "sine", 0.14);
+    for (let i = 0; i < chords.length; i++) {
+      const when = t0 + i * BEAT * 2;
+      for (const f of chords[i]) note(f, when, BEAT * 1.9, padGain, "sine", 0.045);
+    }
+    nextT = t0 + loopDur;
+  }
+
+  function start() {
+    if (!ensure()) return;
+    const c = ac(); if (!c) return;
+    if (started) { try { c.resume(); } catch (e) {} return; }
+    started = true;
+    nextT = c.currentTime + 0.08;
+    // 定时调度：每 4s 检查一次，提前排好下一个循环（循环 8.8s，留足余量）
+    timer = setInterval(() => {
+      const c = ac(); if (!c || !started) return;
+      if (nextT - c.currentTime < loopDur * 0.7) scheduleLoop();
+    }, 4000);
+    scheduleLoop();
+  }
+
+  function stop() { if (timer) { clearInterval(timer); timer = null; } started = false; }
+
+  function setMuted(v) {
+    if (!master) return;
+    try { master.gain.setValueAtTime(v ? 0 : 0.5, ac().currentTime); } catch (e) {}
+  }
+
+  function isMuted() { return !master ? false : master.gain.value === 0; }
+
+  return { start, stop, setMuted, isMuted };
+})();
+
+/* ==================== 2. 游戏核心数据与状态 ==================== */
+const DISHES = [
+  { id: "fish",    name: "小鱼干",   emoji: "🐟", cook: 3,  price: 8  },
+  { id: "onigiri", name: "猫饭团",   emoji: "🍙", cook: 4,  price: 12 },
+  { id: "grill",   name: "烤鱼",     emoji: "🐠", cook: 6,  price: 18 },
+  { id: "ramen",   name: "海鲜拉面", emoji: "🍜", cook: 8,  price: 26 },
+  { id: "pudding", name: "猫布丁",   emoji: "🍮", cook: 10, price: 36 },
+];
+const UPGRADES = [
+  { id: "stove2",  name: "第二口灶",   desc: "再加一口 3D 灶台，同时做两道菜", price: 60,  max: 1 },
+  { id: "counter", name: "传菜台+1格", desc: "传菜台多一格，减少卡菜",         price: 40,  max: 1 },
+  { id: "waiter",  name: "猫店员",     desc: "每 4 秒自动端上一道菜",          price: 100, max: 1 },
+  { id: "table",   name: "加一张桌子", desc: "餐厅多一张 3D 餐桌",             price: 80,  max: 2 },
+  { id: "fast",    name: "快手灶",     desc: "所有菜品做菜速度 +30%",          price: 70,  max: 1 },
+];
+
+const DAY_LEN = 90, EAT_TIME = 5, HEARTS_START = 5, MAX_QUEUE = 3, TIP_WINDOW = 0.5, WAITER_INTERVAL = 4, COOK_FAST_MULT = 1.3;
+const waitPatience = d => Math.max(15, 20 - (d - 1));
+const foodPatience = d => Math.max(20, 25 - (d - 1));
+const spawnInterval = d => (d <= 1 ? 7 : d === 2 ? 5.5 : d === 3 ? 4.5 : 4);
+const doubleChance = d => (d <= 1 ? 0 : d === 2 ? 0.25 : 0.4);
+const dayGoal = d => (d <= 1 ? 120 : d === 2 ? 220 : d === 3 ? 320 : 320 + (d - 3) * 120);
+
+// 3D 世界坐标布局（单位：米，原点在餐厅中央，-Z 为后墙入口，+Z 为厨房灶台）
+const DOOR_POS = { x: -4.2, z: -5.4 };
+const QUEUE_SLOTS = [{ x: -2.4, z: -5.2 }, { x: -0.9, z: -5.2 }, { x: 0.6, z: -5.2 }];
+const TABLE_COORDS = [
+  { x: -2.35, z: -2.7 }, { x: 2.35, z: -2.7 },
+  { x: -2.35, z: -0.1 }, { x: 2.35, z: -0.1 },
+  { x: -2.35, z: 2.5  }, { x: 2.35, z: 2.5  },
+];
+const COUNTER_Z = 4.6;
+const STOVE_COORDS = [{ x: -2.15, z: 6.45 }, { x: 2.15, z: 6.45 }];
+const CAT_PALETTE = [
+  { body: 0xFFB356, collar: 0xFF7B9C }, // 橘猫
+  { body: 0xFFF8EE, collar: 0x6AC2FF }, // 奶白猫
+  { body: 0xB4C2CE, collar: 0xFFD166 }, // 蓝猫
+  { body: 0xD7A479, collar: 0x82D1A4 }, // 焦糖猫
+  { body: 0xFFDC73, collar: 0xFF85A1 }, // 奶黄猫
+  { body: 0xF2E0D5, collar: 0xB993FF }, // 奶茶猫
+];
+
+const SAVE_KEY = "catChef3D_save";
+let owned = { stove2: 0, counter: 0, waiter: 0, table: 0, fast: 0 };
+let prog = { bestDay: 0, totalEarned: 0, coins: 0, owned: { ...owned }, won: false, muted: false };
+
+const counterSlots = () => 2 + (owned.counter || 0);
+const counterSlotX = i => (counterSlots() === 2 ? [-1.5, 1.5][i] : [-2.2, 0, 2.2][i]);
+const stoveCount = () => 1 + (owned.stove2 || 0);
+const tableCount = () => 4 + (owned.table || 0);
+const cookSpeed = () => (owned.fast ? COOK_FAST_MULT : 1);
+
+const state = {
+  screen: "menu",
+  paused: false,
+  camMode: 0, // 0: 经典斜俯视3D, 1: 更立体低角3D
+  day: 1, coins: 0, hearts: HEARTS_START,
+  dayEarned: 0, dayT: DAY_LEN, rushNotified: false, spawnT: 0.9,
+  customers: [], stoves: [null, null], counter: [null, null, null], tables: [null, null, null, null, null, null],
+  combo: 0, maxCombo: 0,
+  flying: [], // 3D 飞盘数组
+  time: 0, served: 0, angry: 0, won: false,
+  waiterT: WAITER_INTERVAL, waiterBob: 0,
+  nextCustId: 1, summary: null,
+};
+
+// 大厨动作状态机
+const chefAnim = {
+  mode: "idle",       // idle | cooking | walking_to_table | placing | walking_back
+  tx: 0, tz: 6.75,    // 目标位置
+  fromX: 0, fromZ: 6.75,
+  t: 0, dur: 0,       // 走动插值
+  tableIdx: -1,       // 当前上菜的桌子索引
+  cookProgress: 0,    // 烹饪进度 0-1
+  lastCookTime: 0,    // 用于平滑进度
+};
+
+function loadSave() {
+  try {
+    const d = JSON.parse(Platform.storage.get(SAVE_KEY) || "{}");
+    prog = {
+      bestDay: d.bestDay || 0, totalEarned: d.totalEarned || 0,
+      coins: d.coins || 0,
+      owned: d.owned || { stove2: 0, counter: 0, waiter: 0, table: 0, fast: 0 },
+      won: !!d.won, muted: !!d.muted,
+    };
+  } catch (e) {}
+  state.coins = prog.coins; state.won = prog.won;
+  owned = { ...prog.owned };
+  Platform.audio.setMuted(prog.muted);
+  if (typeof BGM !== "undefined") BGM.setMuted(prog.muted);
+}
+function saveProg() {
+  prog.coins = state.coins; prog.owned = { ...owned }; prog.won = state.won;
+  Platform.storage.set(SAVE_KEY, JSON.stringify(prog));
+}
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rand = (a, b) => a + Math.random() * (b - a);
+const randInt = (a, b) => Math.floor(rand(a, b + 1));
+const findCust = id => state.customers.find(c => c.id === id) || null;
+
+/* ==================== 3. Three.js 3D 引擎与程序化模型 ==================== */
+const hasThree = typeof THREE !== "undefined" && typeof document !== "undefined";
+let scene, camera, renderer, raycaster;
+let chefGroup, chefSpatula, waiterGroup;
+const tableMeshes = [];   // 6 张 3D 餐桌
+const tableRings = [];    // 绿色就绪高亮环
+const counterPadMeshes = [];
+const stoveGroups = [];   // 2 座 3D 灶台
+const stoveFlameGroups = [];
+const stoveDishAnchors = [];
+const counterDishAnchors = [];
+const custMeshMap = new Map();
+const servedDishMeshes = new Map(); // custId -> Group
+const particleMeshes = [];
+const clickableObjects = [];
+
+function makeCheckerTexture() {
+  const c = document.createElement("canvas"); c.width = 256; c.height = 256;
+  const x = c.getContext("2d");
+  x.fillStyle = "#E7BE87"; x.fillRect(0, 0, 256, 256);
+  x.fillStyle = "#FAE7CB";
+  x.fillRect(0, 0, 128, 128); x.fillRect(128, 128, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 8);
+  return tex;
+}
+
+function makeSignTexture() {
+  const c = document.createElement("canvas"); c.width = 512; c.height = 128;
+  const x = c.getContext("2d");
+  x.fillStyle = "#F06E8B"; x.fillRect(0, 0, 512, 128);
+  x.strokeStyle = "#FFFFFF"; x.lineWidth = 8; x.strokeRect(10, 10, 492, 108);
+  x.fillStyle = "#FFFFFF"; x.font = "bold 54px 'PingFang SC','Microsoft YaHei',sans-serif";
+  x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillText("🐱 猫大厨 3D 餐厅", 256, 66);
+  return new THREE.CanvasTexture(c);
+}
+
+// 构建 3D 黏土Q版猫咪模型
+function createCatMesh(bodyHex, collarHex, isChef) {
+  const g = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.55, metalness: 0.05 });
+  const pinkMat = new THREE.MeshStandardMaterial({ color: 0xFFA6C1, roughness: 0.5 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x362012, roughness: 0.25 });
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.35 });
+
+  // 圆嘟嘟身体
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.46, 18, 14), bodyMat);
+  body.scale.set(1, 0.92, 0.95); body.position.y = 0.42; body.castShadow = true;
+  g.add(body);
+
+  // 彩色项圈 + 金铃铛
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.06, 10, 20), new THREE.MeshStandardMaterial({ color: collarHex, roughness: 0.45 }));
+  collar.rotation.x = Math.PI / 2; collar.position.y = 0.72;
+  g.add(collar);
+  const bell = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), new THREE.MeshStandardMaterial({ color: 0xFFD15C, roughness: 0.25, metalness: 0.5 }));
+  bell.position.set(0, 0.68, 0.36); g.add(bell);
+
+  // 大圆头
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 20, 16), bodyMat);
+  head.scale.set(1.12, 0.94, 0.98); head.position.y = 1.05; head.castShadow = true;
+  g.add(head);
+
+  // 两只立体猫耳 + 粉嫩内耳
+  for (const sx of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.34, 12), bodyMat);
+    ear.position.set(sx * 0.32, 1.48, 0.02); ear.rotation.z = -sx * 0.26; ear.castShadow = true;
+    g.add(ear);
+    const inEar = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.2, 10), pinkMat);
+    inEar.position.set(sx * 0.31, 1.46, 0.09); inEar.rotation.z = -sx * 0.26;
+    g.add(inEar);
+
+    // 亮晶晶大眼 + 白色高光 + 腮红
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), darkMat);
+    eye.position.set(sx * 0.19, 1.07, 0.42); g.add(eye);
+    const gl = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), whiteMat);
+    gl.position.set(sx * 0.19 - 0.02, 1.1, 0.485); g.add(gl);
+    const blush = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), pinkMat);
+    blush.scale.set(1.2, 0.65, 0.4); blush.position.set(sx * 0.31, 0.95, 0.39); g.add(blush);
+  }
+  // 小粉鼻
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), pinkMat);
+  nose.position.set(0, 0.99, 0.47); g.add(nose);
+
+  // 摇摆小尾巴
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.55, 10), bodyMat);
+  tail.position.set(0, 0.46, -0.46); tail.rotation.x = -0.65;
+  g.userData.tail = tail; g.add(tail);
+
+  if (isChef) {
+    // 围裙 + 蓬松 3D 厨师帽 + 小木铲
+    const apron = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.56, 16, 1, false, -0.9, 1.8), whiteMat);
+    apron.position.set(0, 0.4, 0.05); g.add(apron);
+    const hatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.36, 0.22, 18), whiteMat);
+    hatBand.position.set(0, 1.54, 0); g.add(hatBand);
+    const hatRibbon = new THREE.Mesh(new THREE.CylinderGeometry(0.385, 0.375, 0.07, 18), pinkMat);
+    hatRibbon.position.set(0, 1.47, 0); g.add(hatRibbon);
+    for (const [px, py, pz, pr] of [[0, 1.78, 0, 0.28], [-0.22, 1.68, 0.05, 0.21], [0.22, 1.68, 0.05, 0.21], [0, 1.69, -0.18, 0.2]]) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(pr, 14, 12), whiteMat);
+      puff.position.set(px, py, pz); puff.castShadow = true; g.add(puff);
+    }
+    const spat = new THREE.Group();
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.55, 8), new THREE.MeshStandardMaterial({ color: 0xC88B59, roughness: 0.6 }));
+    stick.position.y = 0.25; spat.add(stick);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.04), new THREE.MeshStandardMaterial({ color: 0xE5B582, roughness: 0.5 }));
+    blade.position.y = 0.56; spat.add(blade);
+    spat.position.set(-0.56, 0.52, 0.25); spat.rotation.z = 0.35;
+    g.add(spat);
+    chefSpatula = spat;
+  }
+  return g;
+}
+
+// 构建 5 道独立 3D 美食模型
+function createDishMesh(dishId) {
+  const g = new THREE.Group();
+  const plateMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.28 });
+  const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.36, 0.09, 20), plateMat);
+  plate.position.y = 0.05; plate.castShadow = true; plate.receiveShadow = true;
+  g.add(plate);
+
+  if (dishId === "fish") {
+    plate.material = new THREE.MeshStandardMaterial({ color: 0xDCEFFA, roughness: 0.28 });
+    const f = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), new THREE.MeshStandardMaterial({ color: 0xF5A43B, roughness: 0.45 }));
+    f.scale.set(1.4, 0.55, 0.72); f.position.set(-0.04, 0.19, 0); f.castShadow = true; g.add(f);
+    const t = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.22, 8), new THREE.MeshStandardMaterial({ color: 0xE28624, roughness: 0.5 }));
+    t.rotation.z = Math.PI / 2; t.position.set(0.32, 0.19, 0); g.add(t);
+  } else if (dishId === "onigiri") {
+    const rice = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), new THREE.MeshStandardMaterial({ color: 0xFFFDF8, roughness: 0.6 }));
+    rice.scale.set(1.05, 0.92, 0.75); rice.position.y = 0.28; rice.castShadow = true; g.add(rice);
+    for (const sx of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.16, 10), rice.material);
+      ear.position.set(sx * 0.18, 0.53, 0); ear.rotation.z = -sx * 0.25; g.add(ear);
+    }
+    const nori = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.48), new THREE.MeshStandardMaterial({ color: 0x2F3E33, roughness: 0.7 }));
+    nori.position.y = 0.18; g.add(nori);
+  } else if (dishId === "grill") {
+    plate.material = new THREE.MeshStandardMaterial({ color: 0xF5E3C8, roughness: 0.5 });
+    const meat = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.16, 0.34), new THREE.MeshStandardMaterial({ color: 0xE8723E, roughness: 0.4 }));
+    meat.position.y = 0.18; meat.castShadow = true; g.add(meat);
+    const lem = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.05, 14), new THREE.MeshStandardMaterial({ color: 0xFFE24D, roughness: 0.35 }));
+    lem.position.set(0.18, 0.28, 0.08); lem.rotation.x = 0.3; g.add(lem);
+  } else if (dishId === "ramen") {
+    g.remove(plate);
+    const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.46, 20, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xFF7D99, roughness: 0.32, side: THREE.DoubleSide }));
+    bowl.position.y = 0.44; bowl.castShadow = true; g.add(bowl);
+    const soup = new THREE.Mesh(new THREE.CircleGeometry(0.43, 20), new THREE.MeshStandardMaterial({ color: 0xFFD978, roughness: 0.2 }));
+    soup.rotation.x = -Math.PI / 2; soup.position.y = 0.42; g.add(soup);
+    const eggW = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.3 }));
+    eggW.scale.set(1.2, 0.45, 0.9); eggW.position.set(-0.16, 0.44, 0.04); g.add(eggW);
+    const yolk = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), new THREE.MeshStandardMaterial({ color: 0xFF9914, roughness: 0.25 }));
+    yolk.position.set(-0.15, 0.47, 0.04); g.add(yolk);
+    const naruto = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.05, 14), new THREE.MeshStandardMaterial({ color: 0xFFC2D4, roughness: 0.35 }));
+    naruto.position.set(0.16, 0.45, -0.06); g.add(naruto);
+  } else if (dishId === "pudding") {
+    plate.material = new THREE.MeshStandardMaterial({ color: 0xFFE8F0, roughness: 0.28 });
+    const pud = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.36, 18), new THREE.MeshStandardMaterial({ color: 0xFFDD6E, roughness: 0.28 }));
+    pud.position.y = 0.27; pud.castShadow = true; g.add(pud);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.26, 0.11, 18), new THREE.MeshStandardMaterial({ color: 0x8F411A, roughness: 0.22 }));
+    cap.position.y = 0.45; g.add(cap);
+    const cream = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.4 }));
+    cream.position.y = 0.54; g.add(cream);
+    const cherry = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), new THREE.MeshStandardMaterial({ color: 0xF03258, roughness: 0.15 }));
+    cherry.position.y = 0.65; g.add(cherry);
+  }
+  return g;
+}
+
+function initThree() {
+  if (!hasThree) return;
+  const wrap = document.getElementById("gl-wrap");
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xFFF3E2);
+  scene.fog = new THREE.Fog(0xFFF3E2, 18, 34);
+
+  const w = wrap.clientWidth || 540, h = wrap.clientHeight || 960;
+  camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 60);
+  applyCameraMode();
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+  renderer.setSize(w, h);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.02;
+  wrap.appendChild(renderer.domElement);
+  raycaster = new THREE.Raycaster();
+
+  // 暖系立体三点照明（高质感软投影）
+  scene.add(new THREE.HemisphereLight(0xFFFDF8, 0xD9A874, 0.68));
+  const dir = new THREE.DirectionalLight(0xFFF0D4, 0.96);
+  dir.position.set(7, 15, 8);
+  dir.castShadow = true;
+  dir.shadow.mapSize.set(1024, 1024);
+  dir.shadow.camera.near = 2; dir.shadow.camera.far = 32;
+  dir.shadow.camera.left = -8; dir.shadow.camera.right = 8;
+  dir.shadow.camera.top = 10; dir.shadow.camera.bottom = -10;
+  dir.shadow.bias = -0.001;
+  scene.add(dir);
+
+  const stoveGlow = new THREE.PointLight(0xFFAE52, 0.55, 8);
+  stoveGlow.position.set(0, 2.2, 6.4);
+  scene.add(stoveGlow);
+
+  // 1) 棋盘格 3D 地板
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(14, 18),
+    new THREE.MeshStandardMaterial({ map: makeCheckerTexture(), roughness: 0.78 })
+  );
+  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 1); floor.receiveShadow = true;
+  scene.add(floor);
+
+  // 2) 后墙 + 踢脚线 + 3D 遮阳棚 + 门 + 猫大厨招牌
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(14, 4.6, 0.35), new THREE.MeshStandardMaterial({ color: 0xFFF7E8, roughness: 0.85 }));
+  wall.position.set(0, 2.3, -6.5); wall.receiveShadow = true; scene.add(wall);
+  const baseboard = new THREE.Mesh(new THREE.BoxGeometry(14, 0.65, 0.42), new THREE.MeshStandardMaterial({ color: 0xDFB17B, roughness: 0.7 }));
+  baseboard.position.set(0, 0.32, -6.48); scene.add(baseboard);
+
+  // 3D 粉白条纹遮阳棚
+  for (let i = -5; i <= 5; i++) {
+    const awning = new THREE.Mesh(
+      new THREE.BoxGeometry(1.12, 0.16, 1.3),
+      new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0xFFB5C8 : 0xFFFFFF, roughness: 0.6 })
+    );
+    awning.position.set(i * 1.12, 3.85, -5.85); awning.rotation.x = 0.32; awning.castShadow = true;
+    scene.add(awning);
+  }
+
+  // 3D 木门 + 地垫
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.5, 0.22), new THREE.MeshStandardMaterial({ color: 0xC88854, roughness: 0.65 }));
+  door.position.set(-4.2, 1.25, -6.28); door.castShadow = true; scene.add(door);
+  const doorWin = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.26, 18), new THREE.MeshStandardMaterial({ color: 0xC6ECFF, roughness: 0.2 }));
+  doorWin.rotation.x = Math.PI / 2; doorWin.position.set(-4.2, 1.75, -6.28); scene.add(doorWin);
+  const mat = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.04, 0.85), new THREE.MeshStandardMaterial({ color: 0xF08CA8, roughness: 0.9 }));
+  mat.position.set(-4.2, 0.02, -5.6); scene.add(mat);
+
+  // 3D 招牌
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.1, 0.2), new THREE.MeshStandardMaterial({ map: makeSignTexture(), roughness: 0.45 }));
+  sign.position.set(0.8, 2.55, -6.22); sign.castShadow = true; scene.add(sign);
+
+  // 3) 6 张 3D 餐桌 + 椅背 + 就绪光环
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0xC97F43, roughness: 0.55 });
+  const legMat  = new THREE.MeshStandardMaterial({ color: 0x8C4D21, roughness: 0.68 });
+  const clothMat = new THREE.MeshStandardMaterial({ color: 0xFFFBF4, roughness: 0.65 });
+  const laceMat  = new THREE.MeshStandardMaterial({ color: 0xFFB8D0, roughness: 0.6 });
+
+  TABLE_COORDS.forEach((tc, idx) => {
+    const tg = new THREE.Group();
+    tg.position.set(tc.x, 0, tc.z);
+
+    // 桌后 3D 小木椅
+    const chairSeat = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.14, 0.9), woodMat);
+    chairSeat.position.set(0, 0.48, -0.95); chairSeat.castShadow = true; tg.add(chairSeat);
+    const chairBack = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.92, 0.14), woodMat);
+    chairBack.position.set(0, 0.95, -1.35); chairBack.castShadow = true; tg.add(chairBack);
+
+    // 3D 桌面 + 桌布 + 4 条桌腿
+    const top = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.2, 1.38), woodMat);
+    top.position.y = 0.88; top.castShadow = true; top.receiveShadow = true;
+    top.userData = { hitType: "table", idx };
+    tg.add(top); clickableObjects.push(top);
+
+    const cloth = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.05, 1.12), clothMat);
+    cloth.position.y = 0.99; cloth.receiveShadow = true;
+    cloth.userData = { hitType: "table", idx };
+    tg.add(cloth); clickableObjects.push(cloth);
+
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(2.24, 0.12, 0.06), laceMat);
+    trim.position.set(0, 0.93, 0.56); tg.add(trim);
+
+    for (const [lx, lz] of [[-1.08, -0.52], [1.08, -0.52], [-1.08, 0.52], [1.08, 0.52]]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.86, 10), legMat);
+      leg.position.set(lx, 0.43, lz); leg.castShadow = true; tg.add(leg);
+    }
+
+    // 有菜就绪时的绿色发光环
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(1.38, 1.56, 32),
+      new THREE.MeshBasicMaterial({ color: 0x42B066, side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
+    );
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.visible = false;
+    tg.add(ring);
+
+    scene.add(tg);
+    tableMeshes.push(tg);
+    tableRings.push(ring);
+  });
+
+  // 4) 3D 传菜吧台 + 3 个陶瓷托盘位
+  const counterBar = new THREE.Mesh(new THREE.BoxGeometry(8.4, 1.02, 1.28), new THREE.MeshStandardMaterial({ color: 0xA86B3D, roughness: 0.62 }));
+  counterBar.position.set(0, 0.51, COUNTER_Z); counterBar.castShadow = true; counterBar.receiveShadow = true;
+  scene.add(counterBar);
+  const counterTop = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.12, 1.4), new THREE.MeshStandardMaterial({ color: 0xFFF5E6, roughness: 0.4 }));
+  counterTop.position.set(0, 1.06, COUNTER_Z); counterTop.receiveShadow = true; scene.add(counterTop);
+
+  for (let i = 0; i < 3; i++) {
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.54, 0.06, 20), new THREE.MeshStandardMaterial({ color: 0xE8D8C3, roughness: 0.45 }));
+    pad.position.set(0, 1.14, COUNTER_Z);
+    pad.userData = { hitType: "counter", idx: i };
+    scene.add(pad); clickableObjects.push(pad);
+    counterPadMeshes.push(pad);
+    const anc = new THREE.Group();
+    anc.position.set(0, 1.18, COUNTER_Z);
+    scene.add(anc);
+    counterDishAnchors.push(anc);
+  }
+
+  // 5) 2 座 3D 圆柱灶台 + 火焰组
+  STOVE_COORDS.forEach((sc, s) => {
+    const sg = new THREE.Group();
+    sg.position.set(sc.x, 0, sc.z);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.92, 0.92, 24), new THREE.MeshStandardMaterial({ color: 0x6B5A4E, roughness: 0.55 }));
+    base.position.y = 0.46; base.castShadow = true; base.receiveShadow = true;
+    base.userData = { hitType: "stove", idx: s };
+    sg.add(base); clickableObjects.push(base);
+
+    const burner = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.06, 20), new THREE.MeshStandardMaterial({ color: 0x352C26, roughness: 0.4 }));
+    burner.position.y = 0.95; sg.add(burner);
+
+    const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.48, 0.18, 20), new THREE.MeshStandardMaterial({ color: 0x524842, roughness: 0.35, metalness: 0.35 }));
+    pan.position.y = 1.06; pan.castShadow = true;
+    pan.userData = { hitType: "stove", idx: s };
+    sg.add(pan); clickableObjects.push(pan);
+
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.65, 8), new THREE.MeshStandardMaterial({ color: 0xC88B59, roughness: 0.6 }));
+    handle.rotation.z = Math.PI / 2; handle.position.set(0.75, 1.1, 0); sg.add(handle);
+
+    // 3D 跳动火苗
+    const fg = new THREE.Group(); fg.position.y = 1.02; fg.visible = false;
+    for (let k = 0; k < 4; k++) {
+      const a = k * Math.PI / 2;
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.32, 8), new THREE.MeshBasicMaterial({ color: k % 2 === 0 ? 0xFF7B29 : 0xFFD94A }));
+      fl.position.set(Math.cos(a) * 0.42, 0.12, Math.sin(a) * 0.42);
+      fg.add(fl);
+    }
+    sg.add(fg);
+    stoveFlameGroups.push(fg);
+
+    const anc = new THREE.Group(); anc.position.y = 1.12; sg.add(anc);
+    stoveDishAnchors.push(anc);
+
+    scene.add(sg);
+    stoveGroups.push(sg);
+  });
+
+  // 6) 3D 猫大厨 & 3D 猫店员
+  chefGroup = createCatMesh(0xFFB356, 0xFF7B9C, true);
+  chefGroup.position.set(0, 0, 6.75);
+  chefGroup.rotation.y = Math.PI; // 面向顾客方向
+  scene.add(chefGroup);
+
+  // 大厨手端盘子（上菜时可见）
+  const chefPlate = new THREE.Group();
+  const plateMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.06, 16), new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.28 }));
+  plateMesh.position.y = 0.03; plateMesh.castShadow = true;
+  chefPlate.add(plateMesh);
+  chefPlate.position.set(0.15, 0.55, 0.35); // 手前位置
+  chefPlate.visible = false;
+  chefGroup.add(chefPlate);
+  chefGroup.userData.plate = chefPlate;
+
+  waiterGroup = createCatMesh(0xFFF8EE, 0xF06E8B, false);
+  waiterGroup.scale.setScalar(0.86);
+  waiterGroup.position.set(3.75, 0, COUNTER_Z + 0.1);
+  waiterGroup.rotation.y = Math.PI;
+  waiterGroup.visible = false;
+  scene.add(waiterGroup);
+
+  // 角落 3D 绿植盆栽装饰
+  for (const [px, pz] of [[4.7, -5.6], [-4.9, 3.9], [4.9, 3.9]]) {
+    const potGrp = new THREE.Group();
+    potGrp.position.set(px, 0, pz);
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.3, 0.62, 14), new THREE.MeshStandardMaterial({ color: 0xD97D48, roughness: 0.65 }));
+    pot.position.y = 0.31; pot.castShadow = true; potGrp.add(pot);
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x4CB96D, roughness: 0.55 });
+    for (const [lx, ly, lz, lr] of [[0, 0.85, 0, 0.38], [-0.22, 0.74, 0.14, 0.28], [0.22, 0.76, -0.1, 0.27]]) {
+      const lf = new THREE.Mesh(new THREE.SphereGeometry(lr, 12, 10), leafMat);
+      lf.position.set(lx, ly, lz); lf.castShadow = true; potGrp.add(lf);
+    }
+    scene.add(potGrp);
+  }
+
+  // 主页预览用的 3D 展示喵客与美食（开始营业后自动隐藏）
+  const demoGrp = new THREE.Group();
+  const dCat1 = createCatMesh(0xFFF8EE, 0x6AC2FF, false);
+  dCat1.position.set(TABLE_COORDS[0].x, 0.38, TABLE_COORDS[0].z - 0.96);
+  demoGrp.add(dCat1);
+  const dDish1 = createDishMesh("ramen");
+  dDish1.position.set(TABLE_COORDS[0].x, 1.02, TABLE_COORDS[0].z);
+  demoGrp.add(dDish1);
+  const dCat2 = createCatMesh(0xB4C2CE, 0xFFD166, false);
+  dCat2.position.set(TABLE_COORDS[1].x, 0.38, TABLE_COORDS[1].z - 0.96);
+  demoGrp.add(dCat2);
+  const dDish2 = createDishMesh("pudding");
+  dDish2.position.set(TABLE_COORDS[1].x, 1.02, TABLE_COORDS[1].z);
+  demoGrp.add(dDish2);
+  const dDish3 = createDishMesh("fish");
+  dDish3.position.set(-1.5, 1.18, COUNTER_Z);
+  demoGrp.add(dDish3);
+  const dDish4 = createDishMesh("onigiri");
+  dDish4.position.set(1.5, 1.18, COUNTER_Z);
+  demoGrp.add(dDish4);
+  scene.add(demoGrp);
+  scene.userData.demoGrp = demoGrp;
+
+  // 点击 3D 物体 Raycaster
+  renderer.domElement.addEventListener("pointerdown", (e) => {
+    Platform.audio.init(); BGM.start();
+    if (state.screen !== "play" || state.paused) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    const mouse = new THREE.Vector2(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    raycaster.setFromCamera(mouse, camera);
+    const hits = raycaster.intersectObjects(clickableObjects, false);
+    if (hits.length > 0) {
+      const d = hits[0].object.userData;
+      if (d.hitType === "table" && d.idx < tableCount()) interactTable(d.idx);
+      else if (d.hitType === "counter" && d.idx < counterSlots() && state.counter[d.idx]) serveDish(d.idx, false);
+      else if (d.hitType === "stove" && d.idx < stoveCount()) tryTapStove(d.idx);
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    const nw = wrap.clientWidth || 540, nh = wrap.clientHeight || 960;
+    camera.aspect = nw / nh;
+    camera.updateProjectionMatrix();
+    renderer.setSize(nw, nh);
+  });
+}
+
+function applyCameraMode() {
+  if (!camera) return;
+  if (state.camMode === 0) {
+    // 经典斜俯视：拉高一点，让灶台大厨完整入画
+    camera.position.set(0, 16.5, 12.0);
+    camera.lookAt(0, 0.5, 2.0);
+  } else {
+    // 更立体低角：稍微拉近，大厨更突出
+    camera.position.set(0, 12.0, 15.0);
+    camera.lookAt(0, 0.8, 1.5);
+  }
+}
+
+function spawn3DParticles(x, y, z, colorHex, count) {
+  if (!scene) return;
+  for (let i = 0; i < (count || 6); i++) {
+    const m = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.14, 0),
+      new THREE.MeshBasicMaterial({ color: colorHex || 0xFFD166 })
+    );
+    m.position.set(x, y, z);
+    scene.add(m);
+    particleMeshes.push({
+      mesh: m,
+      vx: rand(-1.8, 1.8), vy: rand(2.2, 4.2), vz: rand(-1.8, 1.8),
+      t: 0, life: rand(0.45, 0.75),
+    });
+  }
+}
+
+function projectToScreen(wx, wy, wz) {
+  if (!camera || !renderer) return { x: 0, y: 0, visible: false };
+  const v = new THREE.Vector3(wx, wy, wz).project(camera);
+  const w = renderer.domElement.clientWidth || 540;
+  const h = renderer.domElement.clientHeight || 960;
+  return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h, visible: v.z < 1 };
+}
+
+function addFloatWorld(wx, wy, wz, text, color) {
+  if (typeof document === "undefined") return;
+  const layer = document.getElementById("floats");
+  if (!layer) return;
+  const sp = projectToScreen(wx, wy, wz);
+  const el = document.createElement("div");
+  el.className = "float-txt";
+  el.textContent = text;
+  el.style.color = color || "#442614";
+  el.style.left = clamp(sp.x, 70, (layer.clientWidth || 540) - 70) + "px";
+  el.style.top = clamp(sp.y, 70, (layer.clientHeight || 960) - 90) + "px";
+  layer.appendChild(el);
+  setTimeout(() => el.remove(), 1300);
+}
+
+function addFloatCenter(text, color) {
+  if (typeof document === "undefined") return;
+  const layer = document.getElementById("floats");
+  if (!layer) return;
+  const el = document.createElement("div");
+  el.className = "float-txt";
+  el.textContent = text;
+  el.style.color = color || "#442614";
+  el.style.left = "50%";
+  el.style.top = "36%";
+  layer.appendChild(el);
+  setTimeout(() => el.remove(), 1350);
+}
+
+/* ==================== 4. 玩法状态机（一键极速上菜 + 连击） ==================== */
+
+// 大厨动作状态机更新
+function updateChefAnimation() {
+  if (!chefGroup || !scene) return;
+  const t = state.time;
+  const WALK_SPEED = 3.2; // 米/秒
+  const HOME_X = 0, HOME_Z = 6.75; // 大厨默认站位（灶台前）
+
+  // 检测是否有正在烹饪的菜
+  let cookingNow = false;
+  for (let s = 0; s < stoveCount(); s++) {
+    const st = state.stoves[s];
+    if (!st) continue;
+    const c = findCust(st.custId);
+    if (!c) continue;
+    const d = c.dishes[st.dishIdx];
+    if (d && d.status === "cooking" && d.t < d.total) { cookingNow = true; break; }
+  }
+
+  // 检测是否有 ready 的菜在传菜台（等待用户点单上菜）
+  let hasReady = false;
+  for (let i = 0; i < counterSlots(); i++) {
+    if (state.counter[i]) { hasReady = true; break; }
+  }
+
+  // 状态机：根据游戏状态切换大厨行为
+  switch (chefAnim.mode) {
+    case "idle":
+      // 有菜在煮 → 炒菜；有 ready 菜 → 走去桌子；否则 → 回灶台
+      if (cookingNow) {
+        chefAnim.mode = "cooking";
+        // 定位到第一个灶台前
+        const sIdx = Math.min(stoveCount() - 1, 0);
+        chefAnim.tx = STOVE_COORDS[sIdx].x * 0.4; // 两个灶中间偏左
+        chefAnim.tz = STOVE_COORDS[sIdx].z + 0.6;
+      } else if (hasReady) {
+        // 找第一桌 ready 的桌子走去
+        let targetTable = -1;
+        for (let i = 0; i < tableCount(); i++) {
+          const cid = state.tables[i];
+          if (!cid) continue;
+          const c = findCust(cid);
+          if (c && c.state === "ordered" && c.dishes.some(d => d.status === "ready")) {
+            targetTable = i; break;
+          }
+        }
+        if (targetTable >= 0) {
+          const tc = TABLE_COORDS[targetTable];
+          chefAnim.mode = "walking_to_table";
+          chefAnim.tableIdx = targetTable;
+          chefAnim.tx = tc.x;
+          chefAnim.tz = tc.z + 0.4;
+          chefAnim.fromX = chefGroup.position.x;
+          chefAnim.fromZ = chefGroup.position.z;
+          chefAnim.t = 0;
+          chefAnim.dur = Math.max(0.4, Math.hypot(chefAnim.tx - chefAnim.fromX, chefAnim.tz - chefAnim.fromZ) / WALK_SPEED);
+        } else {
+          // 没桌子可去，回灶台
+          chefAnim.mode = "walking_back";
+          chefAnim.tx = HOME_X; chefAnim.tz = HOME_Z;
+          chefAnim.fromX = chefGroup.position.x;
+          chefAnim.fromZ = chefGroup.position.z;
+          chefAnim.t = 0;
+          chefAnim.dur = Math.max(0.4, Math.hypot(HOME_X - chefAnim.fromX, HOME_Z - chefAnim.fromZ) / WALK_SPEED);
+        }
+      } else {
+        // 没活干，回灶台待机
+        if (chefGroup.position.x !== HOME_X || chefGroup.position.z !== HOME_Z) {
+          chefAnim.mode = "walking_back";
+          chefAnim.tx = HOME_X; chefAnim.tz = HOME_Z;
+          chefAnim.fromX = chefGroup.position.x;
+          chefAnim.fromZ = chefGroup.position.z;
+          chefAnim.t = 0;
+          chefAnim.dur = Math.max(0.4, Math.hypot(HOME_X - chefAnim.fromX, HOME_Z - chefAnim.fromZ) / WALK_SPEED);
+        }
+      }
+      break;
+
+    case "cooking":
+      // 有菜在煮时，站在灶台前炒菜
+      if (!cookingNow) {
+        // 菜煮完了，看要不要去上菜或回灶台
+        chefAnim.mode = "idle";
+      } else {
+        // 平滑站到灶台前
+        const targetX = STOVE_COORDS[0].x * 0.5; // 中间位置
+        const targetZ = STOVE_COORDS[0].z + 0.6;
+        chefGroup.position.x += (targetX - chefGroup.position.x) * 0.1;
+        chefGroup.position.z += (targetZ - chefGroup.position.z) * 0.1;
+        chefGroup.rotation.y = Math.PI; // 面向顾客
+      }
+      break;
+
+    case "walking_to_table":
+      chefAnim.t += 1 / 60;
+      if (chefAnim.t >= chefAnim.dur) {
+        chefGroup.position.x = chefAnim.tx;
+        chefGroup.position.z = chefAnim.tz;
+        chefAnim.mode = "idle";
+        // 到位后等待用户点单上菜，然后回到 idle
+      } else {
+        const p = chefAnim.t / chefAnim.dur;
+        const e = 1 - Math.pow(1 - p, 2);
+        chefGroup.position.x = chefAnim.fromX + (chefAnim.tx - chefAnim.fromX) * e;
+        chefGroup.position.z = chefAnim.fromZ + (chefAnim.tz - chefAnim.fromZ) * e;
+        const dx = chefAnim.tx - chefAnim.fromX, dz = chefAnim.tz - chefAnim.fromZ;
+        if (Math.hypot(dx, dz) > 0.1) chefGroup.rotation.y = Math.atan2(dx, dz);
+      }
+      break;
+
+    case "walking_back":
+      chefAnim.t += 1 / 60;
+      if (chefAnim.t >= chefAnim.dur) {
+        chefGroup.position.x = chefAnim.tx;
+        chefGroup.position.z = chefAnim.tz;
+        chefGroup.rotation.y = Math.PI;
+        chefAnim.mode = "idle";
+      } else {
+        const p = chefAnim.t / chefAnim.dur;
+        const e = 1 - Math.pow(1 - p, 2);
+        chefGroup.position.x = chefAnim.fromX + (chefAnim.tx - chefAnim.fromX) * e;
+        chefGroup.position.z = chefAnim.fromZ + (chefAnim.tz - chefAnim.fromZ) * e;
+        const dx = chefAnim.tx - chefAnim.fromX, dz = chefAnim.tz - chefAnim.fromZ;
+        if (Math.hypot(dx, dz) > 0.1) chefGroup.rotation.y = Math.atan2(dx, dz);
+      }
+      break;
+  }
+
+  // 动画参数
+  const isMoving = chefAnim.mode === "walking_to_table" || chefAnim.mode === "walking_back";
+  const isCooking = chefAnim.mode === "cooking";
+  const isIdle = chefAnim.mode === "idle";
+
+  // 身体起伏
+  let bodyY = 0;
+  if (isMoving) bodyY = Math.abs(Math.sin(t * 10)) * 0.12;
+  else if (isCooking) bodyY = Math.abs(Math.sin(t * 8)) * 0.14;
+  else bodyY = Math.sin(t * 2.5) * 0.04;
+  chefGroup.position.y = bodyY;
+
+  // 锅铲
+  if (chefSpatula) {
+    chefSpatula.rotation.z = isCooking ? 0.35 + Math.sin(t * 14) * 0.35 : 0.35;
+  }
+
+  // 尾巴
+  if (chefGroup.userData.tail) {
+    chefGroup.userData.tail.rotation.z = Math.sin(t * 5) * 0.35;
+  }
+
+  // 盘子（上菜时显示）
+  const plate = chefGroup.userData.plate;
+  if (plate) {
+    plate.visible = isMoving && chefAnim.mode === "walking_to_table";
+    if (plate.visible) plate.position.y = 0.55 + Math.sin(t * 8) * 0.05;
+  }
+
+  // 眨眼/摆头（待机时）
+  if (isIdle) {
+    chefGroup.rotation.x = Math.sin(t * 1.5) * 0.08;
+    chefGroup.scale.y = 1 + (Math.sin(t * 0.7) > 0.95 ? 0.02 : 0);
+  } else {
+    chefGroup.rotation.x = 0;
+    chefGroup.scale.y = 1;
+  }
+}
+function spawnCustomer() {
+  const queued = state.customers.filter(c => c.state === "queue" || c.state === "toQueue").length;
+  if (queued >= MAX_QUEUE) return false;
+  const pal = CAT_PALETTE[randInt(0, CAT_PALETTE.length - 1)];
+  const c = {
+    id: state.nextCustId++, pal, state: "toQueue",
+    x: DOOR_POS.x, z: DOOR_POS.z, tx: DOOR_POS.x, tz: DOOR_POS.z,
+    table: -1, dishes: [], patience: 0, patienceMax: 0, orderElapsed: 0, eatT: 0, orderDelay: 0, tip: false, phase: rand(0, 6.28),
+  };
+  state.customers.push(c);
+  if (scene) {
+    const mesh = createCatMesh(pal.body, pal.collar, false);
+    mesh.position.set(c.x, 0, c.z);
+    scene.add(mesh);
+    custMeshMap.set(c.id, mesh);
+  }
+  return true;
+}
+
+function trySeatCustomer(c) {
+  for (let i = 0; i < tableCount(); i++) {
+    if (!state.tables[i]) {
+      state.tables[i] = c.id; c.table = i; c.state = "toTable";
+      c.tx = TABLE_COORDS[i].x; c.tz = TABLE_COORDS[i].z - 0.92;
+      return true;
+    }
+  }
+  return false;
+}
+
+function placeOrder(c) {
+  const n = Math.random() < doubleChance(state.day) ? 2 : 1;
+  c.dishes = [];
+  for (let i = 0; i < n; i++) {
+    const d = DISHES[randInt(0, DISHES.length - 1)];
+    c.dishes.push({ dish: d, status: "ordered", t: 0, total: d.cook / cookSpeed() });
+  }
+  c.patienceMax = foodPatience(state.day);
+  c.patience = c.patienceMax; c.orderElapsed = 0; c.state = "ordered";
+  Platform.audio.play("click");
+}
+
+function startCooking(c) {
+  const di = c.dishes.findIndex(d => d.status === "ordered");
+  if (di < 0) return "none";
+  for (let s = 0; s < stoveCount(); s++) {
+    if (!state.stoves[s]) {
+      state.stoves[s] = { custId: c.id, dishIdx: di };
+      c.dishes[di].status = "cooking"; c.dishes[di].t = 0;
+      spawn3DParticles(STOVE_COORDS[s].x, 1.3, STOVE_COORDS[s].z, 0xFFD166, 6);
+      Platform.audio.play("cook");
+      return "ok";
+    }
+  }
+  return "busy";
+}
+
+function addFlying3D(dishId, sx, sy, sz, ex, ey, ez, dur) {
+  if (!scene) return;
+  const mesh = createDishMesh(dishId);
+  mesh.position.set(sx, sy, sz);
+  scene.add(mesh);
+  state.flying.push({ mesh, sx, sy, sz, ex, ey, ez, t: 0, dur: dur || 0.34, arc: 2.2 });
+}
+
+function tryMoveToCounter(s) {
+  const st = state.stoves[s]; if (!st) return;
+  const c = findCust(st.custId);
+  if (!c) { state.stoves[s] = null; return; }
+  for (let i = 0; i < counterSlots(); i++) {
+    if (!state.counter[i]) {
+      state.counter[i] = { custId: st.custId, dishIdx: st.dishIdx };
+      c.dishes[st.dishIdx].status = "ready";
+      const did = c.dishes[st.dishIdx].dish.id;
+      state.stoves[s] = null;
+      addFlying3D(did, STOVE_COORDS[s].x, 1.25, STOVE_COORDS[s].z, counterSlotX(i), 1.22, COUNTER_Z, 0.28);
+      spawn3DParticles(counterSlotX(i), 1.35, COUNTER_Z, 0xFFD166, 6);
+      Platform.audio.play("ding");
+      return;
+    }
+  }
+  c.dishes[st.dishIdx].status = "done";
+}
+
+function completeServe(c, dishIdx, fx, fy, fz, byWaiter) {
+  const d = c.dishes[dishIdx]; if (!d) return false;
+  d.status = "served";
+  const servedCount = c.dishes.filter(x => x.status === "served").length;
+  const tc = TABLE_COORDS[c.table];
+  const dx = tc.x + (servedCount === 1 ? -0.45 : 0.45);
+  addFlying3D(d.dish.id, fx, fy, fz, dx, 1.04, tc.z, 0.34);
+  if (scene) {
+    let grp = servedDishMeshes.get(c.id);
+    if (!grp) { grp = new THREE.Group(); scene.add(grp); servedDishMeshes.set(c.id, grp); }
+    const dm = createDishMesh(d.dish.id);
+    dm.position.set(dx, 1.02, tc.z);
+    grp.add(dm);
+  }
+  spawn3DParticles(tc.x, 1.3, tc.z, 0xFF6B93, 6);
+  Platform.audio.play("serve", 1 + Math.min(0.25, state.combo * 0.05));
+  Platform.vibrate(15);
+
+  if (c.dishes.every(x => x.status === "served")) {
+    c.state = "eating"; c.eatT = EAT_TIME;
+    c.tip = c.orderElapsed <= TIP_WINDOW * c.patienceMax;
+    addFloatWorld(tc.x, 1.8, tc.z, byWaiter ? "猫店员上齐啦！" : (c.tip ? "神速上菜！" : "上菜啦！"), "#267B4C");
+  } else {
+    addFloatWorld(tc.x, 1.8, tc.z, byWaiter ? "猫店员上菜！" : "先上一道！", "#267B4C");
+  }
+  return true;
+}
+
+function serveDish(slotIdx, byWaiter) {
+  const slot = state.counter[slotIdx]; if (!slot) return false;
+  const c = findCust(slot.custId);
+  if (!c || (c.state !== "ordered" && c.state !== "eating")) { state.counter[slotIdx] = null; return false; }
+  const d = c.dishes[slot.dishIdx];
+  if (!d || d.status !== "ready") { state.counter[slotIdx] = null; return false; }
+  state.counter[slotIdx] = null;
+  return completeServe(c, slot.dishIdx, counterSlotX(slotIdx), 1.22, COUNTER_Z, byWaiter);
+}
+
+function tryTapStove(s) {
+  const st = state.stoves[s]; if (!st) return;
+  const c = findCust(st.custId);
+  if (c && c.state === "ordered" && c.dishes[st.dishIdx] && c.dishes[st.dishIdx].status === "done") {
+    state.stoves[s] = null;
+    completeServe(c, st.dishIdx, STOVE_COORDS[s].x, 1.25, STOVE_COORDS[s].z, false);
+  }
+}
+
+function interactTable(i) {
+  const cid = state.tables[i]; if (!cid) return;
+  const c = findCust(cid); if (!c || c.state !== "ordered") return;
+  const tc = TABLE_COORDS[i];
+  for (let s = 0; s < counterSlots(); s++) {
+    if (state.counter[s] && state.counter[s].custId === c.id) { serveDish(s, false); return; }
+  }
+  for (let s = 0; s < stoveCount(); s++) {
+    const st = state.stoves[s];
+    if (st && st.custId === c.id && c.dishes[st.dishIdx] && c.dishes[st.dishIdx].status === "done") { tryTapStove(s); return; }
+  }
+  if (c.dishes.some(d => d.status === "ordered")) {
+    const r = startCooking(c);
+    if (r === "busy") addFloatWorld(tc.x, 1.8, tc.z, "灶台忙碌中…", "#E55342");
+    Platform.vibrate(20);
+  } else {
+    addFloatWorld(tc.x, 1.8, tc.z, "美食烹饪中…", "#6E4931");
+  }
+}
+
+function payAndLeave(c) {
+  let total = 0;
+  for (const d of c.dishes) total += d.dish.price;
+  if (c.tip) {
+    state.combo++; state.maxCombo = Math.max(state.maxCombo, state.combo);
+    total = Math.round(total * (1.5 + Math.min(0.4, Math.max(0, state.combo - 1) * 0.1)));
+  } else { state.combo = 0; }
+  state.coins += total; state.dayEarned += total; prog.totalEarned += total; state.served++;
+  const tc = TABLE_COORDS[c.table];
+  const tag = c.tip ? (state.combo >= 2 ? " " + state.combo + "连击小费!" : " 含小费!") : "";
+  addFloatWorld(tc.x, 1.8, tc.z, "+" + total + " 金币" + tag, "#BD750D");
+  spawn3DParticles(tc.x, 1.3, tc.z, 0xFFD147, 8);
+  Platform.audio.play("coin", 1 + Math.min(0.3, state.combo * 0.05));
+  if (servedDishMeshes.has(c.id)) { scene.remove(servedDishMeshes.get(c.id)); servedDishMeshes.delete(c.id); }
+  state.tables[c.table] = null; c.table = -1; c.state = "leaving";
+  c.tx = DOOR_POS.x; c.tz = DOOR_POS.z;
+}
+
+function angryLeave(c) {
+  state.angry++; state.hearts--; state.combo = 0;
+  Platform.audio.play("angry"); Platform.vibrate(80);
+  for (let s = 0; s < 2; s++) if (state.stoves[s] && state.stoves[s].custId === c.id) state.stoves[s] = null;
+  for (let i = 0; i < 3; i++) if (state.counter[i] && state.counter[i].custId === c.id) state.counter[i] = null;
+  if (servedDishMeshes.has(c.id)) { scene.remove(servedDishMeshes.get(c.id)); servedDishMeshes.delete(c.id); }
+  const ti = c.table;
+  if (c.table >= 0) state.tables[c.table] = null;
+  c.table = -1;
+  const wx = ti >= 0 ? TABLE_COORDS[ti].x : c.x, wz = ti >= 0 ? TABLE_COORDS[ti].z : c.z;
+  addFloatWorld(wx, 1.8, wz, "等太久啦！-1❤", "#E55342");
+  c.state = "leavingAngry"; c.tx = DOOR_POS.x; c.tz = DOOR_POS.z;
+  if (state.hearts <= 0) { state.hearts = 0; gameOver(); }
+}
+
+function clearWorldEntities() {
+  if (scene) {
+    custMeshMap.forEach(m => scene.remove(m)); custMeshMap.clear();
+    servedDishMeshes.forEach(g => scene.remove(g)); servedDishMeshes.clear();
+    state.flying.forEach(f => scene.remove(f.mesh));
+  }
+  state.flying = [];
+}
+
+function resetDayState() {
+  clearWorldEntities();
+  state.paused = false; state.customers = [];
+  state.stoves = [null, null]; state.counter = [null, null, null];
+  state.tables = [null, null, null, null, null, null];
+  state.combo = 0; state.maxCombo = 0; state.dayEarned = 0;
+  state.dayT = DAY_LEN; state.rushNotified = false; state.spawnT = 0.9;
+  state.served = 0; state.angry = 0; state.waiterT = WAITER_INTERVAL; state.summary = null;
+  // 重置大厨动画状态机
+  chefAnim.mode = "idle";
+  chefAnim.tx = 0; chefAnim.tz = 6.75;
+  chefAnim.t = 0; chefAnim.dur = 0; chefAnim.tableIdx = -1;
+  if (chefGroup) {
+    chefGroup.position.set(0, 0, 6.75);
+    chefGroup.rotation.y = Math.PI;
+    chefGroup.rotation.x = 0;
+    chefGroup.scale.y = 1;
+  }
+}
+
+function startDay(d) { state.day = d; resetDayState(); state.screen = "play"; applyCameraMode(); syncOverlays(); }
+function startRun() { state.day = 1; state.hearts = HEARTS_START; state.won = prog.won; startDay(1); }
+
+function endDay() {
+  const goal = dayGoal(state.day), goalMet = state.dayEarned >= goal;
+  let win = false;
+  if (state.day >= 3 && goalMet && !state.won) { state.won = true; win = true; }
+  prog.bestDay = Math.max(prog.bestDay, state.day);
+  state.summary = { earned: state.dayEarned, served: state.served, angry: state.angry, maxCombo: state.maxCombo, goal, goalMet, win, doubled: false };
+  clearWorldEntities();
+  state.customers = []; state.stoves = [null, null]; state.counter = [null, null, null]; state.tables = [null, null, null, null, null, null];
+  state.paused = false; state.screen = "summary";
+  saveProg();
+  Platform.audio.play(win ? "win" : "click");
+  syncOverlays();
+}
+
+function gameOver() {
+  state.paused = false; state.screen = "gameover";
+  saveProg(); Platform.audio.play("lose"); syncOverlays();
+}
+
+function buyUpgrade(id) {
+  const u = UPGRADES.find(x => x.id === id); if (!u) return "none";
+  if ((owned[id] || 0) >= u.max) return "max";
+  if (state.coins < u.price) return "poor";
+  state.coins -= u.price; owned[id] = (owned[id] || 0) + 1;
+  saveProg(); Platform.audio.play("coin");
+  return "ok";
+}
+
+function step(dt) {
+  state.time += dt;
+
+  // 3D 飞盘动画
+  for (let i = state.flying.length - 1; i >= 0; i--) {
+    const f = state.flying[i]; f.t += dt;
+    const p = clamp(f.t / f.dur, 0, 1);
+    const e = 1 - Math.pow(1 - p, 3);
+    f.mesh.position.set(
+      f.sx + (f.ex - f.sx) * e,
+      f.sy + (f.ey - f.sy) * e + Math.sin(p * Math.PI) * f.arc,
+      f.sz + (f.ez - f.sz) * e
+    );
+    f.mesh.rotation.y = p * Math.PI * 1.5;
+    if (f.t >= f.dur) { if (scene) scene.remove(f.mesh); state.flying.splice(i, 1); }
+  }
+  // 3D 粒子动画
+  for (let i = particleMeshes.length - 1; i >= 0; i--) {
+    const p = particleMeshes[i]; p.t += dt;
+    p.mesh.position.x += p.vx * dt; p.mesh.position.y += p.vy * dt; p.mesh.position.z += p.vz * dt;
+    p.vy -= 8.5 * dt;
+    const sc = Math.max(0.01, 1 - p.t / p.life);
+    p.mesh.scale.setScalar(sc); p.mesh.rotation.y += 5 * dt;
+    if (p.t >= p.life) { if (scene) scene.remove(p.mesh); particleMeshes.splice(i, 1); }
+  }
+
+  if (state.screen !== "play" || state.paused) return;
+
+  state.dayT -= dt;
+  if (state.dayT <= 15 && !state.rushNotified) {
+    state.rushNotified = true;
+    addFloatCenter("最后 15 秒冲刺！", "#E55342");
+  }
+  if (state.dayT <= 0) { state.dayT = 0; endDay(); return; }
+
+  state.spawnT -= dt;
+  if (state.spawnT <= 0) { state.spawnT = spawnInterval(state.day) * rand(0.8, 1.2); spawnCustomer(); }
+
+  for (let s = 0; s < stoveCount(); s++) {
+    const st = state.stoves[s]; if (!st) continue;
+    const c = findCust(st.custId); if (!c) { state.stoves[s] = null; continue; }
+    const d = c.dishes[st.dishIdx];
+    if (!d || d.status !== "cooking") { state.stoves[s] = null; continue; }
+    d.t += dt;
+    if (d.t >= d.total) tryMoveToCounter(s);
+  }
+  for (let s = 0; s < stoveCount(); s++) {
+    const st = state.stoves[s]; if (!st) continue;
+    const c = findCust(st.custId);
+    if (c && c.dishes[st.dishIdx] && c.dishes[st.dishIdx].status === "done") tryMoveToCounter(s);
+  }
+
+  if (owned.waiter) {
+    state.waiterT -= dt;
+    if (state.waiterT <= 0) {
+      state.waiterT = WAITER_INTERVAL;
+      for (let i = 0; i < counterSlots(); i++) {
+        if (state.counter[i]) { serveDish(i, true); state.waiterBob = 0.45; break; }
+      }
+    }
+    if (state.waiterBob > 0) state.waiterBob = Math.max(0, state.waiterBob - dt);
+  }
+
+  for (let i = state.customers.length - 1; i >= 0; i--) {
+    if (state.screen !== "play") break;
+    const c = state.customers[i];
+    const dx = c.tx - c.x, dz = c.tz - c.z, dist = Math.hypot(dx, dz);
+    if (dist > 0.05) {
+      const mv = Math.min(dist, 4.2 * dt);
+      c.x += (dx / dist) * mv; c.z += (dz / dist) * mv;
+    } else {
+      c.x = c.tx; c.z = c.tz;
+      if (c.state === "toQueue") {
+        c.state = "queue"; c.patienceMax = waitPatience(state.day); c.patience = c.patienceMax;
+        if (trySeatCustomer(c)) continue;
+        const qi = state.customers.filter(x => x.state === "queue").indexOf(c);
+        c.tx = QUEUE_SLOTS[Math.min(2, qi)].x; c.tz = QUEUE_SLOTS[Math.min(2, qi)].z;
+      } else if (c.state === "toTable") {
+        c.state = "seated"; c.orderDelay = 0.65;
+      } else if (c.state === "leaving" || c.state === "leavingAngry") {
+        if (custMeshMap.has(c.id)) { scene.remove(custMeshMap.get(c.id)); custMeshMap.delete(c.id); }
+        state.customers.splice(i, 1); continue;
+      }
+    }
+    if (c.state === "queue") {
+      const qi = state.customers.filter(x => x.state === "queue").indexOf(c);
+      c.tx = QUEUE_SLOTS[Math.min(2, qi)].x; c.tz = QUEUE_SLOTS[Math.min(2, qi)].z;
+      if (trySeatCustomer(c)) continue;
+      c.patience -= dt; if (c.patience <= 0) { angryLeave(c); continue; }
+    }
+    if (c.state === "seated") { c.orderDelay -= dt; if (c.orderDelay <= 0) placeOrder(c); }
+    if (c.state === "ordered") { c.patience -= dt; c.orderElapsed += dt; if (c.patience <= 0) { angryLeave(c); continue; } }
+    if (c.state === "eating") { c.eatT -= dt; if (c.eatT <= 0) payAndLeave(c); }
+  }
+}
+
+/* ==================== 5. 同步 3D 场景与高清 DOM HUD ==================== */
+function sync3DScene() {
+  if (!scene) return;
+  // 桌子可见性 & 就绪绿光环
+  for (let i = 0; i < 6; i++) {
+    tableMeshes[i].visible = i < tableCount();
+    const cid = state.tables[i], c = cid ? findCust(cid) : null;
+    const hasReady = !!(c && c.state === "ordered" && c.dishes.some(d => d.status === "ready"));
+    tableRings[i].visible = hasReady;
+    if (hasReady) tableRings[i].material.opacity = 0.45 + 0.4 * Math.sin(state.time * 7);
+  }
+  // 传菜台槽位与 3D 菜品
+  for (let i = 0; i < 3; i++) {
+    const show = i < counterSlots();
+    counterPadMeshes[i].visible = show;
+    counterDishAnchors[i].visible = show;
+    if (!show) continue;
+    const x = counterSlotX(i);
+    counterPadMeshes[i].position.x = x;
+    counterDishAnchors[i].position.x = x;
+    const slot = state.counter[i];
+    counterPadMeshes[i].material.color.setHex(slot ? 0x9CE0B8 : 0xE8D8C3);
+    const anc = counterDishAnchors[i];
+    const desiredId = slot ? (findCust(slot.custId)?.dishes[slot.dishIdx]?.dish.id || "") : "";
+    if (anc.userData.dishId !== desiredId) {
+      while (anc.children.length) anc.remove(anc.children[0]);
+      if (desiredId) anc.add(createDishMesh(desiredId));
+      anc.userData.dishId = desiredId;
+    }
+    if (anc.children.length) anc.position.y = 1.18 + Math.sin(state.time * 6 + i) * 0.06;
+  }
+  // 灶台、火焰与锅中菜
+  let anyCooking = false;
+  for (let s = 0; s < 2; s++) {
+    stoveGroups[s].visible = s < stoveCount();
+    const st = state.stoves[s];
+    const c = st ? findCust(st.custId) : null;
+    const d = c ? c.dishes[st.dishIdx] : null;
+    const cooking = !!(d && d.status === "cooking");
+    if (cooking) anyCooking = true;
+    stoveFlameGroups[s].visible = cooking;
+    if (cooking) {
+      stoveFlameGroups[s].rotation.y = state.time * 4;
+      stoveFlameGroups[s].scale.y = 0.85 + 0.25 * Math.sin(state.time * 16 + s);
+    }
+    const anc = stoveDishAnchors[s];
+    const did = d ? d.dish.id : "";
+    if (anc.userData.dishId !== did) {
+      while (anc.children.length) anc.remove(anc.children[0]);
+      if (did) anc.add(createDishMesh(did));
+      anc.userData.dishId = did;
+    }
+    if (anc.children.length) anc.position.y = 1.12 + (cooking ? Math.sin(state.time * 10) * 0.04 : 0);
+  }
+  // 猫大厨 & 猫店员动画
+  if (state.screen === "play" && !state.paused) updateChefAnimation();
+  if (waiterGroup) {
+    waiterGroup.visible = !!owned.waiter;
+    waiterGroup.position.y = state.waiterBob * 0.6;
+  }
+  // 客人 3D 移动与朝向
+  for (const c of state.customers) {
+    const m = custMeshMap.get(c.id); if (!m) continue;
+    m.position.x = c.x; m.position.z = c.z;
+    const moving = c.state === "toQueue" || c.state === "toTable" || c.state === "leaving" || c.state === "leavingAngry";
+    const seatedBase = (c.state === 'seated' || c.state === 'ordered' || c.state === 'eating') ? 0.38 : 0;
+    m.position.y = moving ? Math.abs(Math.sin(state.time * 12 + c.phase)) * 0.16 : (seatedBase + Math.sin(state.time * 3.5 + c.phase) * 0.04);
+    if (moving) m.rotation.y = Math.atan2(c.tx - c.x, c.tz - c.z);
+    else m.rotation.y = 0; // 坐下后面朝镜头与桌子
+    if (m.userData.tail) m.userData.tail.rotation.z = Math.sin(state.time * 5 + c.phase) * 0.32;
+  }
+}
+
+// 同步高清 2D HUD 与 3D 投影悬浮交互按钮
+function syncHUD() {
+  if (typeof document === "undefined") return;
+  document.getElementById("hud-coins").textContent = "🪙 " + state.coins;
+  const dayEl = document.getElementById("hud-day");
+  dayEl.textContent = "第" + state.day + "天 · " + Math.ceil(state.dayT) + "秒";
+  dayEl.className = "pill pink" + (state.dayT <= 15 && state.screen === "play" ? " urgent" : "");
+  document.getElementById("hud-hearts").textContent = "❤️".repeat(state.hearts) + "🤍".repeat(Math.max(0, HEARTS_START - state.hearts));
+
+  const goal = dayGoal(state.day);
+  document.getElementById("hud-goal").textContent = "目标 " + state.dayEarned + "/" + goal;
+  const gb = document.getElementById("hud-goal-bar");
+  gb.style.width = clamp((state.dayEarned / goal) * 100, 0, 100) + "%";
+  gb.className = "bar-fill" + (state.dayEarned >= goal ? " done" : "");
+
+  const tb = document.getElementById("hud-time-bar");
+  tb.style.width = clamp((state.dayT / DAY_LEN) * 100, 0, 100) + "%";
+  tb.className = "time-fill" + (state.dayT <= 15 ? " urgent" : "");
+
+  const cb = document.getElementById("combo-badge");
+  if (state.screen === "play" && state.combo >= 2) {
+    cb.style.display = "block";
+    cb.textContent = "★ " + state.combo + "连击小费加成!";
+  } else cb.style.display = "none";
+
+  // 3D 投影悬浮气泡
+  const wui = document.getElementById("world-ui");
+  if (state.screen !== "play" || state.paused) { wui.innerHTML = ""; return; }
+  wui.innerHTML = "";
+
+  // 1) 桌子点菜泡 / 吃饭进度
+  for (let i = 0; i < tableCount(); i++) {
+    const cid = state.tables[i]; if (!cid) continue;
+    const c = findCust(cid); if (!c) continue;
+    const tc = TABLE_COORDS[i];
+    if (c.state === "ordered") {
+      const pending = c.dishes.filter(d => d.status !== "served");
+      if (!pending.length) continue;
+      const hasReady = pending.some(d => d.status === "ready");
+      const needCook = pending.some(d => d.status === "ordered");
+      const sp = projectToScreen(tc.x, 2.05, tc.z - 0.55);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "bubble-btn " + (hasReady ? "ready" : (needCook ? "" : "cooking"));
+      btn.style.left = sp.x + "px"; btn.style.top = sp.y + "px";
+      const frac = clamp(c.patience / c.patienceMax, 0, 1);
+      const col = frac > 0.5 ? "#42B066" : (frac > 0.25 ? "#F5A623" : "#E55342");
+      btn.innerHTML =
+        '<div class="bubble-dishes">' + pending.map(x => x.dish.emoji).join("") + '</div>' +
+        '<div class="bubble-tag">' + (hasReady ? "点我上菜" : (needCook ? "点我开火" : "烹饪中")) + '</div>' +
+        '<div class="bubble-pat"><i style="width:' + (frac * 100) + '%;background:' + col + '"></i></div>';
+      btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); Platform.audio.init(); BGM.start(); interactTable(i); });
+      wui.appendChild(btn);
+    } else if (c.state === "eating") {
+      const sp = projectToScreen(tc.x, 1.9, tc.z - 0.5);
+      const el = document.createElement("div");
+      el.className = "eat-pill";
+      el.style.left = sp.x + "px"; el.style.top = sp.y + "px";
+      el.innerHTML = '<span>😋 干饭中</span><div class="bubble-pat"><i style="width:' + clamp((c.eatT / EAT_TIME) * 100, 0, 100) + '%;background:#FF7D9C"></i></div>';
+      wui.appendChild(el);
+    }
+  }
+
+  // 2) 传菜台一键上菜胶囊
+  for (let i = 0; i < counterSlots(); i++) {
+    const slot = state.counter[i]; if (!slot) continue;
+    const c = findCust(slot.custId), d = c ? c.dishes[slot.dishIdx] : null;
+    if (!d) continue;
+    const sp = projectToScreen(counterSlotX(i), 1.65, COUNTER_Z + 0.35);
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "counter-pill";
+    btn.style.left = sp.x + "px"; btn.style.top = sp.y + "px";
+    btn.textContent = (c.table + 1) + "桌·" + d.dish.name + " 点上菜";
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); Platform.audio.init(); BGM.start(); serveDish(i, false); });
+    wui.appendChild(btn);
+  }
+
+  // 3) 灶台倒计时 / 直上提示
+  for (let s = 0; s < stoveCount(); s++) {
+    const st = state.stoves[s]; if (!st) continue;
+    const c = findCust(st.custId), d = c ? c.dishes[st.dishIdx] : null;
+    if (!d) continue;
+    const sp = projectToScreen(STOVE_COORDS[s].x, 1.7, STOVE_COORDS[s].z + 0.2);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "stove-pill" + (d.status === "done" ? " done" : "");
+    btn.style.left = sp.x + "px"; btn.style.top = sp.y + "px";
+    btn.textContent = d.status === "done" ? "做好啦!点我直上" : (d.dish.emoji + " " + Math.max(1, Math.ceil(d.total - d.t)) + "秒");
+    if (d.status === "done") btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); Platform.audio.init(); BGM.start(); tryTapStove(s); });
+    wui.appendChild(btn);
+  }
+}
+
+function syncOverlays() {
+  if (typeof document === "undefined") return;
+  const inPlay = state.screen === "play";
+  document.getElementById("topbar").style.display = inPlay ? "flex" : "none";
+  document.getElementById("bottom-bar").style.display = inPlay ? "block" : "none";
+  if (scene && scene.userData.demoGrp) scene.userData.demoGrp.visible = (state.screen === "menu");
+  document.getElementById("ov-menu").classList.toggle("hidden", state.screen !== "menu");
+  document.getElementById("ov-pause").classList.toggle("hidden", !(state.screen === "play" && state.paused));
+  document.getElementById("ov-summary").classList.toggle("hidden", state.screen !== "summary");
+  document.getElementById("ov-gameover").classList.toggle("hidden", state.screen !== "gameover");
+  document.getElementById("btn-mute").textContent = Platform.audio.isMuted() ? "🔇" : "🔊";
+
+  if (state.screen === "menu") {
+    document.getElementById("menu-best").textContent = prog.bestDay > 0
+      ? "最佳纪录：第 " + prog.bestDay + " 天 · 累计 " + prog.totalEarned + " 金币" + (prog.won ? " · 🏆 三星餐厅" : "")
+      : "新店开张！快戴上厨师帽接待第一位 3D 喵客人吧";
+  } else if (state.screen === "summary" && state.summary) {
+    const s = state.summary;
+    document.getElementById("sum-title").textContent = "第 " + state.day + " 天打烊啦！";
+    document.getElementById("sum-stats").textContent = "收入 " + s.earned + " 金币 · 服务 " + s.served + " 位 · 生气 " + s.angry + " 位" + (s.maxCombo >= 2 ? " · 最高" + s.maxCombo + "连击" : "");
+    const sg = document.getElementById("sum-goal");
+    sg.textContent = (s.goalMet ? "✓ 达成目标 " + s.goal + " 金币！" : "✗ 未达目标 " + s.goal + " 金币") + (s.win ? " ★ 晋升三星餐厅!" : "");
+    sg.style.background = s.goalMet ? "#E2F7E9" : "#FDE8E5";
+    sg.style.color = s.goalMet ? "#267B4C" : "#C93022";
+    document.getElementById("sum-wallet").textContent = "当前钱包：🪙 " + state.coins + " 金币";
+    document.getElementById("btn-next-day").textContent = "开始第 " + (state.day + 1) + " 天";
+    const dbl = document.getElementById("btn-ad-double");
+    if (!s.doubled && s.earned > 0) { dbl.textContent = "看广告双倍 (+" + s.earned + ")"; dbl.classList.remove("disabled"); }
+    else { dbl.textContent = s.doubled ? "已领双倍 ✓" : "无可翻倍收入"; dbl.classList.add("disabled"); }
+
+    const list = document.getElementById("shop-list");
+    list.innerHTML = "";
+    UPGRADES.forEach(u => {
+      const n = owned[u.id] || 0, maxed = n >= u.max, afford = state.coins >= u.price;
+      const row = document.createElement("div");
+      row.className = "shop-item" + (!maxed && afford ? " can-buy" : "");
+      row.innerHTML = '<div><div class="shop-name">' + u.name + (u.max > 1 ? "（" + n + "/" + u.max + "）" : "") + '</div><div class="shop-desc">' + u.desc + '</div></div>';
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "shop-buy" + (maxed || !afford ? " off" : "");
+      btn.textContent = maxed ? "已满级" : ("🪙 " + u.price + " 购买");
+      btn.addEventListener("click", () => {
+        Platform.audio.init();
+        const r = buyUpgrade(u.id);
+        if (r === "poor") addFloatCenter("金币不够哦！", "#E55342");
+        syncOverlays();
+      });
+      row.appendChild(btn);
+      list.appendChild(row);
+    });
+  } else if (state.screen === "gameover") {
+    document.getElementById("go-stats").innerHTML = "太多客人等太久生气离开啦<br>坚持到第 " + state.day + " 天 · 累计赚 " + prog.totalEarned + " 金币";
+  }
+}
+
+/* ==================== 6. 启动、按钮绑定与主循环 ==================== */
+let lastT = 0, rafId = 0;
+function loop(ts) {
+  const dt = Math.min(0.05, ((ts || performance.now()) - lastT) / 1000 || 0.016);
+  lastT = ts || performance.now();
+  step(dt);
+  sync3DScene();
+  if (camera && state.screen === "menu") {
+    const a = Math.sin(state.time * 0.45) * 0.28;
+    camera.position.set(Math.sin(a) * 11.5, 10.6, Math.cos(a) * 13.8);
+    camera.lookAt(0, 0.7, 0.8);
+  }
+  if (renderer && scene && camera) renderer.render(scene, camera);
+  syncHUD();
+  rafId = requestAnimationFrame(loop);
+}
+
+function bindUI() {
+  if (typeof document === "undefined") return;
+  const strip = document.getElementById("dish-strip");
+  DISHES.forEach(d => {
+    const c = document.createElement("div"); c.className = "dish-card";
+    c.innerHTML = '<div class="em">' + d.emoji + '</div><div class="nm">' + d.name + '</div><div class="pr">¥' + d.price + '·' + d.cook + 's</div>';
+    strip.appendChild(c);
+  });
+
+  document.getElementById("btn-start").addEventListener("click", () => { Platform.audio.init(); BGM.start(); Platform.audio.play("click"); startRun(); });
+  document.getElementById("btn-cam").addEventListener("click", () => { Platform.audio.init(); Platform.audio.play("click"); state.camMode = 1 - state.camMode; applyCameraMode(); });
+  document.getElementById("btn-pause").addEventListener("click", () => {
+    Platform.audio.init(); Platform.audio.play("click");
+    if (state.screen === "play") { state.paused = !state.paused; syncOverlays(); }
+  });
+  document.getElementById("btn-mute").addEventListener("click", () => {
+    prog.muted = !prog.muted; Platform.audio.setMuted(prog.muted); BGM.setMuted(prog.muted); saveProg(); syncOverlays();
+  });
+  document.getElementById("btn-resume").addEventListener("click", () => { state.paused = false; Platform.audio.play("click"); syncOverlays(); });
+  document.getElementById("btn-restart-day").addEventListener("click", () => { Platform.audio.play("click"); startDay(state.day); });
+  document.getElementById("btn-pause-home").addEventListener("click", () => { state.paused = false; state.screen = "menu"; Platform.audio.play("click"); syncOverlays(); });
+  document.getElementById("btn-next-day").addEventListener("click", () => { Platform.audio.play("click"); startDay(state.day + 1); });
+  document.getElementById("btn-sum-home").addEventListener("click", () => { Platform.audio.play("click"); state.screen = "menu"; syncOverlays(); });
+  document.getElementById("btn-retry").addEventListener("click", () => { Platform.audio.play("click"); startRun(); });
+  document.getElementById("btn-go-home").addEventListener("click", () => { Platform.audio.play("click"); state.screen = "menu"; syncOverlays(); });
+
+  document.getElementById("btn-ad-double").addEventListener("click", () => {
+    Platform.audio.init(); Platform.audio.play("click");
+    Platform.ads.showRewardedAd().then(res => {
+      if (res && res.rewarded && state.summary && !state.summary.doubled) {
+        const bonus = state.summary.earned;
+        state.summary.doubled = true; state.coins += bonus; prog.totalEarned += bonus; saveProg();
+        Platform.audio.play("coin", 1.2); addFloatCenter("双倍成功！+" + bonus + " 金币", "#BD750D"); syncOverlays();
+      } else if (res && res.reason === "not-configured") addFloatCenter("在顶部 MINI_GAME_CONFIG 填入广告ID即生效", "#6E4931");
+      else addFloatCenter("完整观看广告后即可翻倍", "#6E4931");
+    });
+  });
+
+  document.getElementById("btn-ad-revive").addEventListener("click", () => {
+    Platform.audio.init(); Platform.audio.play("click");
+    Platform.ads.showRewardedAd().then(res => {
+      if (res && res.rewarded && state.screen === "gameover") {
+        state.hearts = 3; state.dayT = Math.max(state.dayT, 20); state.screen = "play";
+        Platform.audio.play("win"); addFloatCenter("复活成功！+3❤ 继续营业", "#267B4C"); syncOverlays();
+      } else if (res && res.reason === "not-configured") addFloatCenter("在顶部 MINI_GAME_CONFIG 填入广告ID即生效", "#6E4931");
+      else addFloatCenter("完整观看广告后即可复活", "#6E4931");
+    });
+  });
+
+  document.getElementById("btn-share").addEventListener("click", () => {
+    Platform.audio.init(); Platform.audio.play("click");
+    if (Platform.share("我在独立 3D《猫大厨开餐厅》坚持到第 " + state.day + " 天，赚了 " + state.coins + " 金币！")) {
+      addFloatCenter("已唤起小游戏分享！", "#267B4C");
+    } else addFloatCenter("微信/抖音小游戏环境可一键分享", "#6E4931");
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.repeat) return;
+    if (e.key === " " || e.key === "Escape") {
+      if (state.screen === "play") { e.preventDefault(); state.paused = !state.paused; syncOverlays(); }
+    } else if (e.key === "m" || e.key === "M") {
+      prog.muted = !prog.muted; Platform.audio.setMuted(prog.muted); BGM.setMuted(prog.muted); saveProg(); syncOverlays();
+    }
+  });
+}
+
+// 暴露测试与小游戏配置钩子
+function autoplay(maxDays) {
+  maxDays = maxDays || 3;
+  if (state.screen === "menu" || state.screen === "gameover") startRun();
+  const log = [];
+  let guard = 0;
+  while (guard++ < 30000) {
+    if (state.screen === "play") {
+      for (let i = 0; i < counterSlots(); i++) if (state.counter[i]) serveDish(i, false);
+      for (let i = 0; i < tableCount(); i++) {
+        const cid = state.tables[i], c = cid ? findCust(cid) : null;
+        if (c && c.state === "ordered" && c.dishes.some(d => d.status === "ordered")) interactTable(i);
+      }
+      step(0.25);
+    } else if (state.screen === "summary") {
+      log.push({ day: state.day, earned: state.summary.earned, served: state.summary.served, angry: state.summary.angry, maxCombo: state.summary.maxCombo, goalMet: state.summary.goalMet, win: state.summary.win });
+      if (state.day >= maxDays) break;
+      for (const id of ["stove2", "counter", "table", "fast", "waiter"]) buyUpgrade(id);
+      startDay(state.day + 1);
+    } else break;
+  }
+  return { result: state.screen, won: state.won, coins: state.coins, hearts: state.hearts, log };
+}
+
+if (typeof window !== "undefined") {
+  window.__platform = Platform;
+  window.__autoplay = autoplay;
+  window.__state = state;
+}
+
+function boot() {
+  loadSave();
+  bindUI();
+  initThree();
+  syncOverlays();
+  if (typeof requestAnimationFrame === "function") {
+    cancelAnimationFrame(rafId);
+    lastT = performance.now();
+    rafId = requestAnimationFrame(loop);
+  }
+}
+
+if (typeof window !== "undefined" && typeof document !== "undefined" && document.readyState === "loading") {
+  window.addEventListener("load", boot, { once: true });
+} else {
+  boot();
+}
+</script>
+</body>
+</html>

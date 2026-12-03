@@ -1,0 +1,1454 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>合成大西瓜 · 3D</title>
+    <script src="three.min.js"></script>
+    <style>
+      :root{
+        --bg:#fff6ec; --panel:#fffefa; --ink:#3d2c29; --ink-soft:#8a6f68;
+        --line:#ffd9c7; --accent:#2e9e4f; --accent-dark:#1f7a3a;
+        --danger:#e5484d; --gold:#f5a623; --pink:#ff8fab; --pink-soft:#ffe0e8;
+        --board-edge:#7a4a21; --btn:#fff1e3;
+        --shadow:0 10px 28px rgba(214,120,90,.16), 0 2px 8px rgba(255,143,171,.12);
+      }
+      *{ box-sizing:border-box; }
+      html,body{ margin:0; padding:0; }
+      body{
+        min-height:100vh; display:flex; align-items:center; justify-content:center;
+        background:
+          radial-gradient(rgba(255,143,171,.30) 2.4px, transparent 2.9px),
+          radial-gradient(rgba(46,158,79,.18) 2.2px, transparent 2.7px),
+          radial-gradient(rgba(245,166,35,.28) 1.9px, transparent 2.4px),
+          linear-gradient(180deg, #fff0f3 0%, #fff8e6 44%, #ecf9e4 100%);
+        background-size:54px 54px, 76px 76px, 42px 42px, 100% 100%;
+        color:var(--ink);
+        font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+        -webkit-tap-highlight-color:transparent;
+        overflow-x:hidden;
+      }
+      button{ min-height:2.5rem; font-family:inherit; cursor:pointer; }
+
+      .stage{
+        position:relative;
+        width:min(100vw, calc(100vh * 9 / 16));
+        aspect-ratio:9/16;
+        background:linear-gradient(180deg, #fff3ea 0%, #fff9f0 55%, #f6efe0 100%);
+        box-shadow:0 24px 60px rgba(214,120,90,.28), 0 0 0 6px rgba(255,224,232,.5);
+        overflow:hidden;
+        user-select:none; -webkit-user-select:none; touch-action:none;
+      }
+      canvas#gl{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+
+      /* ---------- Top HUD ---------- */
+      .hud{
+        position:absolute; top:0; left:0; right:0; z-index:6;
+        display:flex; align-items:flex-start; gap:8px;
+        padding:10px 12px 0;
+        pointer-events:none;
+      }
+      .hud-card{
+        background:linear-gradient(180deg, var(--panel), #fff3d6);
+        border:2px solid var(--line); border-radius:18px;
+        box-shadow:var(--shadow); padding:6px 12px;
+        display:flex; flex-direction:column; justify-content:center; min-width:64px;
+      }
+      .hud-card .label{ font-size:11px; color:var(--ink-soft); letter-spacing:.06em; }
+      .hud-card .value{ font-size:22px; font-weight:800; line-height:1.1; font-variant-numeric:tabular-nums; }
+      .hud-score{ flex:1; }
+      .hud-best .value{ font-size:17px; color:var(--ink-soft); }
+      .hud-next{
+        min-width:70px; align-items:center; text-align:center;
+        background:linear-gradient(180deg, var(--panel), #e6f7e2);
+      }
+      .hud-next .next-wrap{
+        position:relative; width:44px; height:44px; margin-top:2px;
+        display:flex; align-items:center; justify-content:center;
+      }
+      .next-face{
+        position:absolute; inset:0; border-radius:50%; overflow:hidden;
+        background:radial-gradient(circle at 38% 34%, rgba(255,255,255,.65), rgba(255,255,255,.05));
+      }
+      .next-face::after{
+        content:""; position:absolute; left:50%; top:50%;
+        width:46px; height:46px; transform:translate(-50%,-50%);
+        border-radius:50%; box-shadow:inset 0 0 0 2px rgba(255,255,255,.55);
+      }
+      .next-face .face-inner{ position:absolute; inset:0; overflow:hidden; }
+      .next-face canvas{ width:100%; height:100%; display:block; }
+      .hud-right{
+        display:flex; flex-direction:column; align-items:flex-end; gap:6px;
+        margin-left:auto; pointer-events:auto;
+      }
+      .icon-btn{
+        border:2px solid var(--line); background:linear-gradient(180deg, var(--panel), var(--pink-soft));
+        color:var(--ink); border-radius:999px; padding:5px 12px; font-size:13px; font-weight:700;
+        box-shadow:var(--shadow); min-height:2.1rem;
+      }
+      .icon-btn:active{ transform:scale(.95); }
+      .tools{
+        position:absolute; right:12px; top:52%; z-index:6;
+        display:flex; flex-direction:column; gap:8px; pointer-events:auto;
+      }
+      .tool-btn{
+        position:relative; border:2px solid var(--line); background:linear-gradient(180deg, var(--panel), var(--btn));
+        color:var(--ink); border-radius:16px; padding:8px 6px; width:74px;
+        display:flex; flex-direction:column; align-items:center; gap:1px;
+        font-size:12px; font-weight:700; box-shadow:var(--shadow);
+      }
+      .tool-btn .ticon{ font-size:19px; line-height:1.2; }
+      .tool-btn:active{ transform:scale(.95); }
+      .tool-badge{
+        position:absolute; top:2px; right:2px; font-size:9px; font-weight:800;
+        background:var(--accent); color:#fff; border-radius:999px; padding:1px 5px; line-height:1.3;
+      }
+      .tool-badge.ad{ background:var(--gold); color:#5a3800; }
+
+      /* ---------- Bottom codex ---------- */
+      .codex{
+        position:absolute; left:0; right:0; bottom:0; z-index:6;
+        background:linear-gradient(180deg, rgba(255,250,246,.9), rgba(255,248,236,.96));
+        border-top:2px solid var(--line);
+        padding:8px 10px 10px;
+      }
+      .codex-title{ font-size:12px; color:var(--ink-soft); letter-spacing:.06em; margin:0 4px 6px; }
+      .codex-row{ display:flex; gap:2px; }
+      .codex-item{ flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; }
+      .codex-face{
+        width:34px; height:34px; border-radius:50%; overflow:hidden;
+        background:#f3e7d8; box-shadow:inset 0 0 0 2px rgba(0,0,0,.06);
+        filter:grayscale(1) opacity(.35);
+        position:relative;
+      }
+      .codex-item.lit .codex-face{ filter:none; background:radial-gradient(circle at 38% 34%, rgba(255,255,255,.6), #f7ecd9); }
+      .codex-face canvas{ width:100%; height:100%; display:block; }
+      .codex-name{ font-size:9px; color:var(--ink-soft); white-space:nowrap; }
+      .codex-item.lit .codex-name{ color:var(--accent-dark); font-weight:700; }
+
+      /* ---------- Toast / demo banner ---------- */
+      .toast{
+        position:absolute; left:50%; top:14%; z-index:9;
+        transform:translate(-50%,-12px);
+        background:rgba(46,158,79,.94); color:#fff;
+        border:2px solid #ffe66d; border-radius:14px; padding:10px 18px;
+        font-size:15px; font-weight:800; box-shadow:var(--shadow);
+        opacity:0; pointer-events:none; transition:opacity .18s, transform .18s;
+        white-space:nowrap;
+      }
+      .toast.show{ opacity:1; transform:translate(-50%,0); }
+
+      /* ---------- Overlays ---------- */
+      .overlay{
+        position:absolute; inset:0; z-index:8;
+        background:rgba(20,30,16,.72); backdrop-filter:blur(3px);
+        display:none; align-items:center; justify-content:center; padding:22px;
+      }
+      .overlay.show{ display:flex; }
+      .overlay-card{
+        background:linear-gradient(180deg, var(--panel), #fff6ec); color:var(--ink);
+        border:2px solid var(--line); border-radius:24px; padding:22px 20px;
+        text-align:center; width:100%; max-width:300px; box-shadow:var(--shadow);
+      }
+      .overlay-card h2{ margin:0 0 4px; font-size:23px; }
+      .overlay-card p{ margin:4px 0; color:var(--ink-soft); font-size:13px; }
+      .overlay-card .final-score{ font-size:38px; font-weight:800; margin:6px 0 2px; font-variant-numeric:tabular-nums; }
+      .overlay-card .big-emoji{ font-size:46px; line-height:1.1; }
+      .btn-primary{
+        display:block; width:100%; margin-top:12px; border:none; border-radius:12px;
+        background:var(--accent); color:#fff; font-size:15px; font-weight:700; padding:11px;
+      }
+      .btn-primary:active{ background:var(--accent-dark); }
+      .btn-ghost{
+        display:block; width:100%; margin-top:8px; border:1px solid var(--line); border-radius:12px;
+        background:var(--btn); color:var(--ink); font-size:14px; font-weight:600; padding:10px;
+      }
+      /* watermelon celebration */
+      .melon-overlay{
+        position:absolute; inset:0; z-index:7; pointer-events:none;
+        display:none; align-items:center; justify-content:center; flex-direction:column;
+        background:radial-gradient(circle at 50% 45%, rgba(255,230,150,.55), rgba(255,180,200,.15) 60%, rgba(40,90,50,.55));
+      }
+      .melon-overlay.show{ display:flex; }
+      .melon-banner{
+        background:rgba(31,122,58,.92); border:3px solid #ffd93d; border-radius:22px;
+        padding:18px 30px; text-align:center; transform:scale(0); transition:transform .3s cubic-bezier(.34,1.56,.64,1);
+        box-shadow:0 20px 50px rgba(0,0,0,.35);
+      }
+      .melon-overlay.show .melon-banner{ transform:scale(1); }
+      .melon-banner .mb-title{ font-size:32px; font-weight:900; color:#fff; }
+      .melon-banner .mb-sub{ font-size:14px; font-weight:700; color:#ffe66d; margin-top:4px; }
+      .melon-rays{
+        position:absolute; inset:0; overflow:hidden;
+        background:repeating-conic-gradient(from 0deg, rgba(255,229,110,.25) 0deg 12deg, transparent 12deg 30deg);
+        animation:spin 6s linear infinite;
+      }
+      @keyframes spin{ to{ transform:rotate(360deg); } }
+      .hint{
+        position:absolute; left:0; right:0; top:44px; z-index:6;
+        text-align:center; font-size:12px; color:var(--ink-soft);
+        pointer-events:none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stage" id="stage">
+      <canvas id="gl"></canvas>
+
+      <div class="hint">手指 / 鼠标左右移动瞄准，点击 / 松手投放 · 两个<b>相同</b>水果才合成</div>
+
+      <div class="hud">
+        <div class="hud-card hud-score">
+          <span class="label">得分</span>
+          <span class="value" id="scoreVal">0</span>
+        </div>
+        <div class="hud-card hud-best">
+          <span class="label">最高纪录</span>
+          <span class="value" id="bestVal">0</span>
+        </div>
+        <div class="hud-card hud-next">
+          <span class="label">下一个</span>
+          <div class="next-wrap"><div class="next-face"><div class="face-inner" id="nextInner"></div></div></div>
+        </div>
+        <div class="hud-right">
+          <button class="icon-btn" id="muteBtn" type="button">🔊 音乐开</button>
+          <button class="icon-btn" id="codexBtn" type="button">📕 图鉴</button>
+        </div>
+      </div>
+
+      <div class="tools">
+        <button class="tool-btn" id="adReviveBtn" type="button">
+          <span class="ticon">💚</span><span>复活清行</span><span class="tool-badge ad">看广告</span>
+        </button>
+        <button class="tool-btn" id="adDoubleBtn" type="button">
+          <span class="ticon">✴️</span><span>双倍30s</span><span class="tool-badge ad">看广告</span>
+        </button>
+        <button class="tool-btn" id="adPickBtn" type="button">
+          <span class="ticon">🎯</span><span>指定果</span><span class="tool-badge ad">看广告</span>
+        </button>
+        <button class="tool-btn" id="restartBtn" type="button">
+          <span class="ticon">🔄</span><span>重开</span>
+        </button>
+      </div>
+
+      <div class="toast" id="toast"></div>
+
+      <div class="codex">
+        <p class="codex-title">水果图鉴 · 合成到的最高等级点亮</p>
+        <div class="codex-row" id="codexRow"></div>
+      </div>
+
+      <!-- Game over -->
+      <div class="overlay" id="overOverlay">
+        <div class="overlay-card">
+          <div class="big-emoji">🍉</div>
+          <h2>堆满啦</h2>
+          <div class="final-score" id="finalScore">0</div>
+          <p id="overMsg">水果堆过了警戒线</p>
+          <button class="btn-primary" id="overReviveBtn" type="button">💚 看广告复活（清掉顶部一行）</button>
+          <button class="btn-ghost" id="overRestartBtn" type="button">重新开始</button>
+        </div>
+      </div>
+
+      <!-- Watermelon celebration (non-blocking) -->
+      <div class="melon-overlay" id="melonOverlay">
+        <div class="melon-rays"></div>
+        <div class="melon-banner">
+          <div class="mb-title">🎉 合成大西瓜！ 🎉</div>
+          <div class="mb-sub">最高一级达成 · 太厉害了</div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+    /* ================= 合成大西瓜 · 3D ================= */
+    (function(){
+      "use strict";
+
+      /* ============ Fruit definitions (aligned with original 2D) ============ */
+      var FRUITS = [
+        { name:"樱桃",   r:17,  color:"#e63950", dark:"#b81f36", shape:"cherry",     sx:1,    sy:1,    top:0.95 },
+        { name:"草莓",   r:25,  color:"#ff5a76", dark:"#d63a55", shape:"strawberry", sx:0.92, sy:1.05, top:1.02 },
+        { name:"葡萄",   r:34,  color:"#9a67b8", dark:"#74449a", shape:"grapes",     sx:0.95, sy:1.05, top:1.02 },
+        { name:"橘子",   r:43,  color:"#ffa02e", dark:"#dd7f10", shape:"orange",     sx:1,    sy:0.94, top:0.92 },
+        { name:"柿子",   r:53,  color:"#ff7043", dark:"#d84e26", shape:"persimmon",  sx:1.08, sy:0.82, top:0.82 },
+        { name:"苹果",   r:64,  color:"#ef3e42", dark:"#c22528", shape:"apple",      sx:1,    sy:0.96, top:0.95 },
+        { name:"梨",     r:76,  color:"#b7d94e", dark:"#8fb32e", shape:"pear",       sx:0.88, sy:1.12, top:1.08 },
+        { name:"桃子",   r:89,  color:"#ffb59e", dark:"#ef8a6d", shape:"peach",      sx:1,    sy:0.97, top:0.95 },
+        { name:"菠萝",   r:103, color:"#f7c948", dark:"#d9a41c", shape:"pineapple",  sx:0.78, sy:1.12, top:1.08 },
+        { name:"哈密瓜", r:117, color:"#a8dba8", dark:"#79b877", shape:"melon",      sx:1.12, sy:0.9,  top:0.9  },
+        { name:"西瓜",   r:132, color:"#3fae5a", dark:"#27793d", shape:"watermelon", sx:1.06, sy:0.96, top:0.95 }
+      ];
+      var SPAWN_WEIGHTS = [34, 28, 20, 12, 6]; // tiers 0..4 only
+      function mergeScore(tier){ return (tier + 1) * (tier + 2) / 2; }
+      function randomSpawnTier(){
+        var total = 0, i;
+        for (i = 0; i < SPAWN_WEIGHTS.length; i++) total += SPAWN_WEIGHTS[i];
+        var x = Math.random() * total;
+        for (i = 0; i < SPAWN_WEIGHTS.length; i++){
+          x -= SPAWN_WEIGHTS[i];
+          if (x <= 0) return i;
+        }
+        return 0;
+      }
+
+      /* ============ Scene layout (world units = original 2D px) ============ */
+      var W = 420, H = 660;          // board inner size
+      var DEPTH = 150;              // box interior depth (z)
+      var LINE_Y = 128;            // danger line (world y)
+      var DROP_Y = 62;             // aim fruit height (world y)
+      var WALL = 30;               // wall thickness
+      var FLOOR = -2;             // floor top surface (world y)
+      var Z_HALF = DEPTH / 2;      // z clamp half-range
+
+      /* ============ three.js setup ============ */
+      var stage = document.getElementById("stage");
+      var glCanvas = document.getElementById("gl");
+      var renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      var scene = new THREE.Scene();
+      // cream backdrop
+      scene.background = new THREE.Color(0xfff4e8);
+      scene.fog = new THREE.Fog(0xfff4e8, 900, 2600);
+
+      var camera = new THREE.PerspectiveCamera(38, 9/16, 1, 4000);
+      // slight overhead, looking down the box
+      camera.position.set(0, 560, 880);
+      camera.lookAt(0, 300, 0);
+
+      /* Lighting: soft cream */
+      scene.add(new THREE.AmbientLight(0xfff0e0, 0.85));
+      var key = new THREE.DirectionalLight(0xfff6d8, 0.95);
+      key.position.set(-300, 900, 600);
+      key.castShadow = true;
+      key.shadow.mapSize.set(1024, 1024);
+      key.shadow.camera.left = -400; key.shadow.camera.right = 400;
+      key.shadow.camera.top = 400;  key.shadow.camera.bottom = -400;
+      key.shadow.camera.near = 100; key.shadow.camera.far = 2200;
+      key.target.position.set(0, 300, 0);
+      scene.add(key); scene.add(key.target);
+      var fill = new THREE.DirectionalLight(0xffe0cc, 0.35);
+      fill.position.set(400, 500, -300);
+      scene.add(fill);
+
+      /* ============ Container: glass box + wooden base ============ */
+      (function buildContainer(){
+        // wooden base under the box
+        var baseMat = new THREE.MeshLambertMaterial({ color: 0x8a5a2b });
+        var base = new THREE.Mesh(new THREE.BoxGeometry(W + WALL * 2 + 40, 26, DEPTH + 40), baseMat);
+        base.position.set(0, FLOOR - 13, 0);
+        base.receiveShadow = true;
+        scene.add(base);
+        // base top surface
+        var topMat = new THREE.MeshLambertMaterial({ color: 0xc47f4a });
+        var top = new THREE.Mesh(new THREE.BoxGeometry(W + WALL * 2 + 20, 6, DEPTH + 20), topMat);
+        top.position.set(0, FLOOR - 2, 0);
+        top.receiveShadow = true;
+        scene.add(top);
+
+        // interior floor (cream board)
+        var floorMat = new THREE.MeshLambertMaterial({ color: 0xfff6e6 });
+        var floorM = new THREE.Mesh(new THREE.BoxGeometry(W, 4, DEPTH), floorMat);
+        floorM.position.set(0, FLOOR - 2, 0);
+        floorM.receiveShadow = true;
+        scene.add(floorM);
+
+        // glass side walls (transparent, subtle)
+        var glassMat = new THREE.MeshLambertMaterial({
+          color: 0xcfe8ef, transparent: true, opacity: 0.14,
+          side: THREE.DoubleSide, depthWrite: false
+        });
+        // front (z+) and back (z-) glass
+        var glassFront = new THREE.Mesh(new THREE.PlaneGeometry(W, H), glassMat);
+        glassFront.position.set(0, H/2 + FLOOR, Z_HALF);
+        glassFront.rotation.y = 0;
+        scene.add(glassFront);
+        var glassBack = new THREE.Mesh(new THREE.PlaneGeometry(W, H), glassMat);
+        glassBack.position.set(0, H/2 + FLOOR, -Z_HALF);
+        glassBack.rotation.y = Math.PI;
+        scene.add(glassBack);
+        // left / right glass
+        var glassL = new THREE.Mesh(new THREE.PlaneGeometry(DEPTH, H), glassMat);
+        glassL.position.set(-W/2, H/2 + FLOOR, 0);
+        glassL.rotation.y = -Math.PI/2;
+        scene.add(glassL);
+        var glassR = new THREE.Mesh(new THREE.PlaneGeometry(DEPTH, H), glassMat);
+        glassR.position.set(W/2, H/2 + FLOOR, 0);
+        glassR.rotation.y = Math.PI/2;
+        scene.add(glassR);
+
+        // glass frame edges (light wood/cream)
+        var frameMat = new THREE.MeshLambertMaterial({ color: 0xe8c39a });
+        function bar(w, h, d, x, y, z){
+          var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), frameMat);
+          m.position.set(x, y, z);
+          scene.add(m);
+        }
+        var th = 8;
+        // vertical corner posts
+        [ [-W/2, Z_HALF], [W/2, Z_HALF], [-W/2, -Z_HALF], [W/2, -Z_HALF] ].forEach(function(p){
+          bar(th, H, th, p[0], H/2 + FLOOR, p[1]);
+        });
+        // top rim
+        bar(W, th, th, 0, H + FLOOR, Z_HALF);
+        bar(W, th, th, 0, H + FLOOR, -Z_HALF);
+        bar(th, th, DEPTH, -W/2, H + FLOOR, 0);
+        bar(th, th, DEPTH, W/2, H + FLOOR, 0);
+        // bottom rim
+        bar(W, th, th, 0, FLOOR, Z_HALF);
+        bar(W, th, th, 0, FLOOR, -Z_HALF);
+        bar(th, th, DEPTH, -W/2, FLOOR, 0);
+        bar(th, th, DEPTH, W/2, FLOOR, 0);
+      })();
+
+      /* danger line visual (dashed-ish 3D ring + label handled in HUD via overlay) */
+      (function buildDangerLine(){
+        var lineMat = new THREE.MeshBasicMaterial({ color: 0xe5484d, transparent: true, opacity: 0.5, side: THREE.DoubleSide });
+        var ring = new THREE.Mesh(new THREE.BoxGeometry(W, 3, 3), lineMat);
+        ring.position.set(0, LINE_Y, Z_HALF - 1);
+        ring.name = "dangerLine";
+        scene.add(ring);
+        // two more faint rings for depth cue
+        [0, -Z_HALF + 1].forEach(function(z){
+          var r = new THREE.Mesh(new THREE.BoxGeometry(W, 2, 2), lineMat.clone());
+          r.material.opacity = 0.18;
+          r.position.set(0, LINE_Y, z);
+          scene.add(r);
+        });
+      })();
+
+      /* ============ Drop-aim preview: floating fruit + dashed guide + shadow ============ */
+      var aimFruit = null;          // current floating mesh
+      var aimShadow = null;         // soft shadow on the floor
+      var aimLine = null;           // dashed guide line
+      (function buildAimPreview(){
+        var sg = new THREE.CircleGeometry(20, 24);
+        var smat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.16, side: THREE.DoubleSide });
+        aimShadow = new THREE.Mesh(sg, smat);
+        aimShadow.rotation.x = -Math.PI / 2;
+        aimShadow.position.set(0, FLOOR + 0.5, 0);
+        scene.add(aimShadow);
+      })();
+      function setAimFruitMesh(tier){
+        if (aimFruit){ scene.remove(aimFruit); aimFruit = null; }
+        aimFruit = buildFruitMesh(tier);
+        aimFruit.traverse(function(o){ o.castShadow = true; });
+        scene.add(aimFruit);
+      }
+      function updateAimPreview(){
+        if (!aimFruit) return;
+        var tier = (pickTier >= 0) ? pickTier : currentTier;
+        if (aimFruit._tier !== tier){ setAimFruitMesh(tier); aimFruit._tier = tier; }
+        var f = FRUITS[tier];
+        var halfW = f.r * f.sx;
+        var x = aimX - W/2;
+        x = Math.max(-W/2 + halfW + 4, Math.min(W/2 - halfW - 4, x));
+        aimFruit.position.set(x, DROP_Y, 0);
+        // gentle bob
+        aimFruit.position.y = DROP_Y + Math.sin(performance.now()*0.003)*4;
+        // shadow follows
+        if (aimShadow){
+          var sc = Math.max(0.5, 1.2 - (DROP_Y - FLOOR)/900);
+          aimShadow.scale.set(sc, sc, 1);
+          aimShadow.position.x = x;
+          aimShadow.material.opacity = 0.1 + 0.1*(1 - (DROP_Y - FLOOR)/600);
+        }
+        if (aimLine){
+          aimLine.position.x = x;
+          aimLine.scale.y = Math.max(0.01, (DROP_Y - f.r*0.5 - (FLOOR + f.r*0.6)));
+        }
+      }
+      // dashed vertical guide (a thin box stretched from drop height down to the pile top)
+      (function buildAimLine(){
+        var gm = new THREE.PlaneGeometry(2, 1);
+        var gmat = new THREE.MeshBasicMaterial({ color: 0x5a6e50, transparent: true, opacity: 0.4, side: THREE.DoubleSide });
+        aimLine = new THREE.Mesh(gm, gmat);
+        aimLine.position.set(0, DROP_Y, 0);
+        aimLine.scale.y = 300;
+        scene.add(aimLine);
+      })();
+
+      /* ============ Fruit mesh builders (procedural geometry + canvas texture) ============ */
+      function canvasTex(size, draw){
+        var cv = document.createElement("canvas");
+        cv.width = size; cv.height = size;
+        var c = cv.getContext("2d");
+        draw(c, size);
+        var t = new THREE.CanvasTexture(cv);
+        t.encoding = THREE.sRGBEncoding;
+        return t;
+      }
+      function shade(hex, amt){
+        var n = parseInt(hex.slice(1), 16);
+        var r = (n >> 16) + amt, g = ((n >> 8) & 0xff) + amt, b = (n & 0xff) + amt;
+        r = Math.max(0, Math.min(255, r)); g = Math.max(0, Math.min(255, g)); b = Math.max(0, Math.min(255, b));
+        return "rgb(" + r + "," + g + "," + b + ")";
+      }
+
+      function buildFruitMesh(tier){
+        var f = FRUITS[tier];
+        var group = new THREE.Group();
+        var R = f.r;
+        var mat = new THREE.MeshLambertMaterial({ color: new THREE.Color(f.color) });
+        var darkMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(f.dark) });
+
+        function bodyGeo(scaleX, scaleY, seg){
+          var g = new THREE.SphereGeometry(R, seg || 20, seg ? Math.round(seg*0.75) : 14);
+          if (scaleX || scaleY){ g.scale(scaleX || 1, scaleY || 1, 1); }
+          return g;
+        }
+
+        switch (f.shape){
+          case "cherry": {
+            var ball = new THREE.Mesh(bodyGeo(1,1,18), mat);
+            ball.castShadow = true;
+            group.add(ball);
+            // stem
+            var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.9, R*1.2, 6), new THREE.MeshLambertMaterial({ color: 0x7a4a21 }));
+            stem.position.set(0, R*0.9, 0);
+            stem.rotation.z = 0.3;
+            group.add(stem);
+            // leaf
+            var leaf = new THREE.Mesh(new THREE.ConeGeometry(R*0.5, R*0.7, 4), new THREE.MeshLambertMaterial({ color: 0x57a639, side: THREE.DoubleSide }));
+            leaf.position.set(R*0.4, R*1.4, 0);
+            leaf.rotation.z = -0.9;
+            group.add(leaf);
+            break;
+          }
+          case "strawberry": {
+            var body = new THREE.Mesh(bodyGeo(f.sx, 1.1, 18), mat);
+            body.castShadow = true;
+            group.add(body);
+            // point the bottom via extra cone
+            var cone = new THREE.Mesh(new THREE.ConeGeometry(R*0.7, R*0.8, 14), mat);
+            cone.position.y = -R*0.75;
+            cone.rotation.x = Math.PI;
+            cone.castShadow = true;
+            group.add(cone);
+            // calyx leaves
+            for (var i = 0; i < 5; i++){
+              var lf = new THREE.Mesh(new THREE.ConeGeometry(R*0.32, R*0.5, 3), new THREE.MeshLambertMaterial({ color: 0x4f8f34, side: THREE.DoubleSide }));
+              var a = i/5 * Math.PI*2;
+              lf.position.set(Math.cos(a)*R*0.5, R*0.9, Math.sin(a)*R*0.5);
+              lf.rotation.z = Math.cos(a)*0.7; lf.rotation.x = Math.sin(a)*0.7;
+              group.add(lf);
+            }
+            break;
+          }
+          case "grapes": {
+            // cluster of small spheres
+            var b = [
+              [0, -0.15, 0, 0.5], [-0.4, 0.15, 0.1, 0.5], [0.4, 0.15, 0, 0.5],
+              [-0.25, 0.5, 0, 0.5], [0.25, 0.5, 0.08, 0.5],
+              [0, 0.9, 0.05, 0.5], [-0.5, 0.45, 0.15, 0.42], [0.5, 0.42, -0.1, 0.42]
+            ];
+            for (var gi = 0; gi < b.length; gi++){
+              var s = new THREE.Mesh(new THREE.SphereGeometry(R*b[gi][3], 14, 10), (gi % 2 ? darkMat : mat));
+              s.position.set(b[gi][0]*R, b[gi][1]*R, b[gi][2]*R);
+              s.castShadow = true;
+              group.add(s);
+            }
+            var gstem = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.8, R*0.9, 6), new THREE.MeshLambertMaterial({ color: 0x7a4a21 }));
+            gstem.position.set(0, R*1.35, 0);
+            group.add(gstem);
+            break;
+          }
+          case "orange": {
+            var ob = new THREE.Mesh(bodyGeo(f.sx, f.sy, 20), mat);
+            ob.castShadow = true;
+            group.add(ob);
+            var stem2 = new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.8,R*0.3,6), new THREE.MeshLambertMaterial({ color: 0x7a4a21 }));
+            stem2.position.y = R*0.95;
+            group.add(stem2);
+            var olf = new THREE.Mesh(new THREE.ConeGeometry(R*0.4, R*0.55, 4), new THREE.MeshLambertMaterial({ color: 0x57a639, side: THREE.DoubleSide }));
+            olf.position.set(R*0.3, R*1.05, 0); olf.rotation.z = -0.6;
+            group.add(olf);
+            break;
+          }
+          case "persimmon": {
+            var pb = new THREE.Mesh(bodyGeo(f.sx, f.sy, 20), mat);
+            pb.castShadow = true;
+            group.add(pb);
+            // calyx (four-lobe) on top
+            for (var li = 0; li < 4; li++){
+              var lobe = new THREE.Mesh(new THREE.ConeGeometry(R*0.22, R*0.35, 4), new THREE.MeshLambertMaterial({ color: 0x7c5a24, side: THREE.DoubleSide }));
+              var la = li/4 * Math.PI*2;
+              lobe.position.set(Math.cos(la)*R*0.35, R*0.75, Math.sin(la)*R*0.35);
+              group.add(lobe);
+            }
+            var pstem = new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.7,R*0.5,6), new THREE.MeshLambertMaterial({ color: 0x5d421a }));
+            pstem.position.y = R*0.95;
+            group.add(pstem);
+            break;
+          }
+          case "apple": {
+            var ab = new THREE.Mesh(bodyGeo(f.sx, f.sy, 20), mat);
+            ab.castShadow = true;
+            group.add(ab);
+            var astem = new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.8,R*0.6,6), new THREE.MeshLambertMaterial({ color: 0x7a4a21 }));
+            astem.position.y = R*0.95;
+            group.add(astem);
+            var alf = new THREE.Mesh(new THREE.ConeGeometry(R*0.42, R*0.55, 4), new THREE.MeshLambertMaterial({ color: 0x57a639, side: THREE.DoubleSide }));
+            alf.position.set(R*0.35, R*1.05, 0); alf.rotation.z = -0.6;
+            group.add(alf);
+            break;
+          }
+          case "pear": {
+            // double gourd: two stacked spheres
+            var lower = new THREE.Mesh(new THREE.SphereGeometry(R*0.9, 18, 14), mat);
+            lower.position.y = -R*0.35;
+            lower.castShadow = true;
+            group.add(lower);
+            var upper = new THREE.Mesh(new THREE.SphereGeometry(R*0.6, 16, 12), mat);
+            upper.position.y = R*0.55;
+            upper.castShadow = true;
+            group.add(upper);
+            var pstem = new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.8,R*0.5,6), new THREE.MeshLambertMaterial({ color: 0x7a4a21 }));
+            pstem.position.y = R*1.15;
+            group.add(pstem);
+            break;
+          }
+          case "peach": {
+            var tb = new THREE.Mesh(bodyGeo(f.sx, f.sy, 20), mat);
+            tb.castShadow = true;
+            group.add(tb);
+            // cleft
+            var cleft = new THREE.Mesh(new THREE.BoxGeometry(0.4, R*0.9, 0.4), new THREE.MeshLambertMaterial({ color: shade(f.dark, -20) }));
+            cleft.position.y = R*0.2;
+            group.add(cleft);
+            var tleaf = new THREE.Mesh(new THREE.ConeGeometry(R*0.4, R*0.55, 4), new THREE.MeshLambertMaterial({ color: 0x57a639, side: THREE.DoubleSide }));
+            tleaf.position.set(R*0.3, R*0.95, 0); tleaf.rotation.z = -0.6;
+            group.add(tleaf);
+            break;
+          }
+          case "pineapple": {
+            var body = new THREE.Mesh(new THREE.SphereGeometry(R*0.9, 18, 14), mat);
+            body.scale.set(f.sx, 1.15, 1);
+            body.position.y = -R*0.1;
+            body.castShadow = true;
+            group.add(body);
+            // crosshatch via canvas texture on a slightly larger shell
+            var shellMat = new THREE.MeshLambertMaterial({ map: pineappleTex(), transparent: true, opacity: 0.5 });
+            var shell = new THREE.Mesh(new THREE.SphereGeometry(R*0.92, 18, 14), shellMat);
+            shell.scale.set(f.sx, 1.15, 1);
+            shell.position.y = -R*0.1;
+            group.add(shell);
+            // crown spikes
+            for (var ki = 0; ki < 7; ki++){
+              var sp = new THREE.Mesh(new THREE.ConeGeometry(R*0.22, R*0.6, 5), new THREE.MeshLambertMaterial({ color: (ki%2?0x3e8e3a:0x57a639), side: THREE.DoubleSide }));
+              var ka = ki/7 * Math.PI*2;
+              sp.position.set(Math.cos(ka)*R*0.35, R*0.85, Math.sin(ka)*R*0.35);
+              sp.rotation.x = Math.sin(ka)*0.5; sp.rotation.z = -Math.cos(ka)*0.5;
+              group.add(sp);
+            }
+            break;
+          }
+          case "melon": {
+            var mb = new THREE.Mesh(bodyGeo(f.sx, f.sy, 22), mat);
+            mb.castShadow = true;
+            group.add(mb);
+            var mshell = new THREE.Mesh(new THREE.SphereGeometry(R*f.sx*1.01, 22, 16), new THREE.MeshLambertMaterial({ map: cantaloupeTex(), transparent: true, opacity: 0.6 }));
+            mshell.scale.set(f.sx, f.sy, 1);
+            group.add(mshell);
+            break;
+          }
+          case "watermelon": {
+            var wb = new THREE.Mesh(bodyGeo(f.sx, f.sy, 24), mat);
+            wb.castShadow = true;
+            group.add(wb);
+            var wshell = new THREE.Mesh(new THREE.SphereGeometry(R*f.sx*1.02, 24, 16), new THREE.MeshLambertMaterial({ map: watermelonTex(), transparent: true, opacity: 0.85 }));
+            wshell.scale.set(f.sx, f.sy, 1);
+            group.add(wshell);
+            var wstem = new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.8,R*0.3,6), new THREE.MeshLambertMaterial({ color: 0x7a4a21 }));
+            wstem.position.set(0, R*0.95, 0);
+            group.add(wstem);
+            break;
+          }
+          default: {
+            var fb = new THREE.Mesh(bodyGeo(f.sx, f.sy, 18), mat);
+            fb.castShadow = true;
+            group.add(fb);
+          }
+        }
+        return group;
+      }
+
+      function watermelonTex(){
+        return canvasTex(256, function(c, s){
+          c.clearRect(0,0,s,s);
+          c.fillStyle = "#3fae5a";
+          c.fillRect(0,0,s,s);
+          // wavy dark stripes vertical
+          c.fillStyle = "rgba(22,94,40,0.9)";
+          for (var i = 0; i < 6; i++){
+            var x = s/6 * i + s/12;
+            c.beginPath();
+            for (var y = 0; y < s; y += 4){
+              var off = Math.sin(y*0.05 + i)*6;
+              if (y === 0) c.moveTo(x+off, y); else c.lineTo(x+off, y);
+            }
+            c.lineWidth = 14;
+            c.strokeStyle = "rgba(22,94,40,0.9)";
+            c.stroke();
+          }
+        });
+      }
+      function cantaloupeTex(){
+        return canvasTex(256, function(c, s){
+          c.clearRect(0,0,s,s);
+          c.fillStyle = "#a8dba8";
+          c.fillRect(0,0,s,s);
+          c.strokeStyle = "rgba(245,250,225,0.7)";
+          c.lineWidth = 3;
+          for (var i = 0; i < 8; i++){
+            var x = s/8 * i + 10;
+            c.beginPath(); c.arc(x, s/2, s*0.6, -0.5, 0.5); c.stroke();
+          }
+        });
+      }
+      function pineappleTex(){
+        return canvasTex(256, function(c, s){
+          c.clearRect(0,0,s,s);
+          c.fillStyle = "#f7c948";
+          c.fillRect(0,0,s,s);
+          c.strokeStyle = "rgba(146,102,16,0.6)";
+          c.lineWidth = 3;
+          for (var i = 0; i < 12; i++){
+            var x = s/12 * i;
+            c.beginPath(); c.moveTo(x,0); c.lineTo(x + s*0.3, s); c.stroke();
+            c.beginPath(); c.moveTo(x + s,0); c.lineTo(x + s*0.7, s); c.stroke();
+          }
+        });
+      }
+
+
+      /* ============ Lightweight rigid-body physics (2D x/y + z clamp) ============ */
+      var GRAVITY = 1150;               // px/s^2 (matches matter's feel scaled)
+      var AIR_DRAG = 0.9995;           // per substep
+      var FRICTION = 0.998;           // tangential damping
+      var RESTITUTION = 0.12;
+      var SUBSTEPS = 3;
+      var bodies = [];
+
+      function makeBody(tier, x, y, z){
+        var f = FRUITS[tier];
+        var rad = f.r; // equivalent sphere radius (uses nominal r; sx/sy affect visual only)
+        var b = {
+          tier: tier,
+          x: x, y: y, z: (z === undefined ? 0 : z),
+          vx: 0, vy: 0, vz: 0,
+          rad: rad,
+          // angular (rolling) about z-axis for visual spin
+          rot: (Math.random()-0.5)*0.4,
+          vrot: 0,
+          bornAt: performance.now(),
+          merging: false,
+          dead: false,
+          mesh: buildFruitMesh(tier)
+        };
+        b.mesh.position.set(b.x, b.y, b.z);
+        b.mesh.traverse(function(o){ o.castShadow = true; });
+        scene.add(b.mesh);
+        bodies.push(b);
+        return b;
+      }
+
+      function removeBody(b){
+        var i = bodies.indexOf(b);
+        if (i >= 0) bodies.splice(i, 1);
+        if (b.mesh && b.mesh.parent) b.mesh.parent.remove(b.mesh);
+        b.dead = true;
+      }
+
+      function stepPhysics(dt){
+        var h = dt / SUBSTEPS;
+        for (var s = 0; s < SUBSTEPS; s++){
+          // integrate
+          for (var i = 0; i < bodies.length; i++){
+            var b = bodies[i];
+            if (b.merging) continue;
+            b.vy -= GRAVITY * h;
+            b.vx *= AIR_DRAG; b.vy *= AIR_DRAG; b.vz *= AIR_DRAG;
+            b.x += b.vx * h;
+            b.y += b.vy * h;
+            b.z += b.vz * h;
+
+            // walls (x)
+            var maxX = W/2 - b.rad;
+            if (b.x < -maxX){ b.x = -maxX; b.vx = -b.vx * RESTITUTION; b.vz *= FRICTION; }
+            if (b.x > maxX){ b.x = maxX; b.vx = -b.vx * RESTITUTION; }
+            // floor (y)
+            var floorY = FLOOR + b.rad;
+            if (b.y < floorY){
+              b.y = floorY;
+              if (b.vy < -30) b.vy = -b.vy * RESTITUTION; else b.vy = 0;
+              b.vx *= FRICTION; b.vz *= FRICTION;
+              // roll
+              b.vrot += b.vx * h / b.rad * 0.6;
+            }
+            // ceiling (top open, but keep from flying above H)
+            var ceilY = H + 100 - b.rad;
+            if (b.y > ceilY){ b.y = ceilY; b.vy = -Math.abs(b.vy) * RESTITUTION; }
+            // z clamp (two-layer depth)
+            var zLim = Z_HALF - b.rad * 0.4;
+            if (zLim < 0) zLim = 0;
+            if (b.z > zLim){ b.z = zLim; b.vz = -b.vz * 0.3; }
+            if (b.z < -zLim){ b.z = -zLim; b.vz = -b.vz * 0.3; }
+            // rotation damping
+            b.vrot *= 0.985;
+            b.rot += b.vrot * h;
+          }
+
+          // pairwise collisions (O(n^2); n is small)
+          for (var a = 0; a < bodies.length; a++){
+            var A = bodies[a];
+            if (A.merging) continue;
+            for (var b2 = a + 1; b2 < bodies.length; b2++){
+              var B = bodies[b2];
+              if (B.merging) continue;
+              var dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z;
+              var distSq = dx*dx + dy*dy + dz*dz;
+              var minD = A.rad + B.rad;
+              if (distSq < minD*minD && distSq > 0.0001){
+                var dist = Math.sqrt(distSq);
+                var nx = dx/dist, ny = dy/dist, nz = dz/dist;
+                var overlap = minD - dist;
+                // positional separation (split by inverse mass ~ radius^2)
+                var mA = A.rad*A.rad, mB = B.rad*B.rad;
+                var tot = mA + mB;
+                var wA = mB/tot, wB = mA/tot;
+                A.x -= nx * overlap * wA; A.y -= ny * overlap * wA; A.z -= nz * overlap * wA;
+                B.x += nx * overlap * wB; B.y += ny * overlap * wB; B.z += nz * overlap * wB;
+                // relative velocity along normal
+                var rvx = B.vx - A.vx, rvy = B.vy - A.vy, rvz = B.vz - A.vz;
+                var vn = rvx*nx + rvy*ny + rvz*nz;
+                if (vn < 0){
+                  var j = -(1 + RESTITUTION) * vn / (1/mA + 1/mB);
+                  A.vx -= j * nx / mA; A.vy -= j * ny / mA; A.vz -= j * nz / mA;
+                  B.vx += j * nx / mB; B.vy += j * ny / mB; B.vz += j * nz / mB;
+                  // add spin from tangential slide
+                  var tx = -ny, ty = nx;
+                  var vt = rvx*tx + rvy*ty;
+                  A.vrot += vt * 0.002; B.vrot -= vt * 0.002;
+                  // merge check on first contact
+                  if (!A.merging && !B.merging && A.tier === B.tier){
+                    queueMerge(A, B);
+                  }
+                }
+              }
+            }
+          }
+        }
+        // sync meshes
+        for (var m = 0; m < bodies.length; m++){
+          var bb = bodies[m];
+          if (bb.dead) continue;
+          bb.mesh.position.set(bb.x, bb.y, bb.z);
+          // spin about z (facing camera), keep texture readable (clamp small)
+          bb.mesh.rotation.z = Math.sin(bb.rot) * 0.25;
+          bb.mesh.rotation.x = Math.cos(bb.rot*0.7) * 0.2;
+        }
+      }
+
+      /* ============ Merging ============ */
+      var mergeQueue = [];
+      function queueMerge(A, B){
+        mergeQueue.push([A, B]);
+      }
+      function processMerges(){
+        while (mergeQueue.length){
+          var pair = mergeQueue.shift();
+          var A = pair[0], B = pair[1];
+          if (A.dead || B.dead) continue;
+          if (A.merging || B.merging) continue;
+          A.merging = true; B.merging = true;
+          doMerge(A, B, A.tier);
+        }
+      }
+      function doMerge(A, B, tier){
+        var mx = (A.x + B.x)/2, my = (A.y + B.y)/2, mz = (A.z + B.z)/2;
+        removeBody(A); removeBody(B);
+        if (tier >= FRUITS.length - 1){
+          // two watermelons vanish
+          addScore(100, mx, my);
+          burst(mx, my, tier, "vanish");
+          launchConfetti();
+          sndMelon();
+          return;
+        }
+        var nt = tier + 1;
+        var nb = makeBody(nt, mx, my, mz);
+        nb.vx = (A.vx + B.vx)/2;
+        nb.vy = Math.min((A.vy + B.vy)/2, 0);
+        nb.vz = (A.vz + B.vz)/2;
+        nb.merging = false;
+        mergePop[nb] = { t0: performance.now(), body: nb };
+        addScore(mergeScore(nt), mx, my - FRUITS[nt].r);
+        burst(mx, my, nt, "merge");
+        sndMerge(nt);
+        // codex light up
+        if (nt > codexLit){ codexLit = nt; saveCodex(); renderCodex(); }
+        if (nt === FRUITS.length - 1){
+          launchConfetti();
+          sndMelon();
+          if (!melonShownThisGame){
+            melonShownThisGame = true;
+            showMelonCelebration();
+          }
+        }
+      }
+      var mergePop = {};
+
+
+      /* ============ State ============ */
+      var score = 0, best = 0;
+      var currentTier = randomSpawnTier();
+      var nextTier = randomSpawnTier();
+      var aimX = W / 2;
+      var cooldownUntil = 0;
+      var gameOver = false;
+      var paused = false;
+      var overflowFrames = 0;
+      var melonShownThisGame = false;
+      var doubleUntil = 0;      // 双倍得分截止 (game-time ms)
+      var pickTier = -1;        // 指定投放待生效
+      var codexLit = 0;
+      try { best = parseInt(localStorage.getItem("wm3d_best") || "0", 10) || 0; } catch(e){}
+      try { codexLit = parseInt(localStorage.getItem("wm3d_codex") || "0", 10) || 0; } catch(e){}
+      function saveCodex(){ try { localStorage.setItem("wm3d_codex", String(codexLit)); } catch(e){} }
+
+      var particles = [];
+      var popups = [];
+      var confetti = [];
+      var bannerT0 = 0;
+      var shakeT0 = 0, shakeMag = 0;
+      var lastTime = performance.now();
+      var gameClock = 0; // accumulated sim ms for double-score timing
+
+      /* ============ Scoring ============ */
+      function addScore(n, x, y){
+        var mult = (gameClock < doubleUntil) ? 2 : 1;
+        var total = n * mult;
+        score += total;
+        if (score > best){ best = score; try { localStorage.setItem("wm3d_best", String(best)); } catch(e){} el.bestVal.textContent = best; }
+        el.scoreVal.textContent = score;
+        if (x !== undefined){
+          popups.push({ x: x, y: y, text: "+" + total + (mult===2?" ×2":""), t0: performance.now() });
+        }
+      }
+
+      /* ============ Dropping ============ */
+      function drop(){
+        if (paused || gameOver) return;
+        if (performance.now() < cooldownUntil) return;
+        ensureAudio();
+        var tier = (pickTier >= 0) ? pickTier : currentTier;
+        if (pickTier >= 0) pickTier = -1;   // 消耗指定投放
+        var f = FRUITS[tier];
+        var halfW = f.r * f.sx;
+        // aimX is in screen-px 0..W; convert to world x (-W/2..W/2) and clamp
+        var x = aimX - W/2;
+        x = Math.max(-W/2 + halfW + 4, Math.min(W/2 - halfW - 4, x));
+        var b = makeBody(tier, x, DROP_Y, 0);
+        b.vy = -20;
+        sndDrop();
+        currentTier = nextTier;
+        nextTier = randomSpawnTier();
+        updateNextPreview();
+        cooldownUntil = performance.now() + 300;
+        if (aimFruit) aimFruit._tier = -1; // rebuild floating fruit to new tier next frame
+      }
+
+      /* ============ Game over / revive ============ */
+      function checkGameOver(){
+        if (gameOver || paused){ overflowFrames = 0; return; }
+        var now = performance.now();
+        var over = false;
+        for (var i = 0; i < bodies.length; i++){
+          var b = bodies[i];
+          if (now - b.bornAt < 1600) continue;
+          var sp = Math.abs(b.vx) + Math.abs(b.vy) + Math.abs(b.vz);
+          if (sp > 12) continue;   // still moving fast
+          var top = b.y + FRUITS[b.tier].r * FRUITS[b.tier].top;
+          if (top > LINE_Y){ over = true; break; }
+        }
+        if (over){
+          overflowFrames++;
+          if (overflowFrames > 110) triggerGameOver();
+        } else {
+          overflowFrames = Math.max(0, overflowFrames - 3);
+        }
+        // danger line visual pulse
+        var dl = scene.getObjectByName("dangerLine");
+        if (dl){ dl.material.opacity = overflowFrames > 25 ? 0.9 : 0.4; }
+      }
+
+      function triggerGameOver(){
+        gameOver = true;
+        overflowFrames = 0;
+        sndOver();
+        el.finalScore.textContent = score;
+        el.overMsg.textContent = melonShownThisGame ? "这一局合成过大西瓜，漂亮！" : "水果堆过了警戒线，差一点就合出更大的啦";
+        show(el.overOverlay);
+      }
+
+      function revive(){
+        // clear the top-most layer (highest y first)
+        var fruits = bodies.slice().sort(function(p, q){ return p.y - q.y; });
+        var n = Math.max(3, Math.ceil(fruits.length * 0.4));
+        for (var i = 0; i < n && i < fruits.length; i++){
+          var fr = fruits[i];
+          burst(fr.x, fr.y, fr.tier, "burst");
+          removeBody(fr);
+        }
+        gameOver = false;
+        overflowFrames = 0;
+        hide(el.overOverlay);
+        sndTool();
+      }
+
+      function restart(){
+        bodies.slice().forEach(function(b){ removeBody(b); });
+        particles = []; popups = []; confetti = []; mergePop = {};
+        mergeQueue = [];
+        score = 0; el.scoreVal.textContent = "0";
+        currentTier = randomSpawnTier();
+        nextTier = randomSpawnTier();
+        updateNextPreview();
+        gameOver = false; paused = false; overflowFrames = 0;
+        melonShownThisGame = false; doubleUntil = 0; pickTier = -1;
+        cooldownUntil = 0;
+        hide(el.overOverlay); hide(el.melonOverlay);
+      }
+
+
+      /* ============ Effects ============ */
+      // particle pool (screen-space, drawn via a single THREE sprite? -> use 2D overlay canvas instead)
+      var fxCanvas = null, fxCtx = null;
+      function ensureFXCanvas(){
+        if (fxCanvas) return;
+        fxCanvas = document.createElement("canvas");
+        fxCanvas.width = 900; fxCanvas.height = 1440;
+        fxCanvas.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:4;";
+        stage.appendChild(fxCanvas);
+        fxCtx = fxCanvas.getContext("2d");
+      }
+      function burst(x, y, tier, kind){
+        var f = FRUITS[tier];
+        var colors = [f.color, f.dark, "#ffd93d", "#ffffff", "#ffb703"];
+        var count = kind === "vanish" ? 34 : (14 + tier * 4);
+        var power = kind === "vanish" ? 5 : (2.2 + tier * 0.35);
+        for (var i = 0; i < count; i++){
+          var ang = Math.random() * Math.PI * 2;
+          var sp = (0.6 + Math.random() * 1.4) * power;
+          var shapePick = Math.random();
+          var shape = shapePick < 0.4 ? "star" : (shapePick < 0.7 ? "spark" : "circle");
+          particles.push({
+            x: x, y: y,
+            vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 1.4,
+            r: (shape==="spark"?2:3) + Math.random() * (3 + tier*0.3),
+            color: colors[i % colors.length], shape: shape,
+            rot: Math.random()*Math.PI*2, vr:(Math.random()-0.5)*0.5,
+            t0: performance.now(), life: 520 + Math.random()*380 + tier*24
+          });
+        }
+      }
+      function launchConfetti(){
+        var palette = ["#e63950","#ffa02e","#f7c948","#3fae5a","#4dabf7","#b197fc","#ff8fab"];
+        confetti = [];
+        for (var i=0;i<110;i++){
+          confetti.push({
+            x: Math.random()*W, y: -20 - Math.random()*180,
+            vx: (Math.random()-0.5)*0.9, vy: 1.4 + Math.random()*2.2,
+            w: 5+Math.random()*6, h: 8+Math.random()*8,
+            color: palette[i%palette.length], rot: Math.random()*Math.PI*2, vr:(Math.random()-0.5)*0.25,
+            t0: performance.now(), life: 2600+Math.random()*900
+          });
+        }
+        bannerT0 = performance.now();
+        shakeT0 = performance.now(); shakeMag = 6;
+      }
+      function showMelonCelebration(){
+        ensureFXCanvas();
+        el.melonOverlay.classList.add("show");
+        setTimeout(function(){ el.melonOverlay.classList.remove("show"); }, 2600);
+      }
+
+      function worldToScreen(wx, wy, wz){
+        var v = new THREE.Vector3(wx, wy, wz === undefined ? 0 : wz);
+        v.project(camera);
+        var rect = glCanvas.getBoundingClientRect();
+        return { x: (v.x*0.5+0.5)*rect.width, y: (-v.y*0.5+0.5)*rect.height };
+      }
+
+      /* ============ DOM refs ============ */
+      var el = {
+        scoreVal: document.getElementById("scoreVal"),
+        bestVal: document.getElementById("bestVal"),
+        nextInner: document.getElementById("nextInner"),
+        overOverlay: document.getElementById("overOverlay"),
+        melonOverlay: document.getElementById("melonOverlay"),
+        finalScore: document.getElementById("finalScore"),
+        overMsg: document.getElementById("overMsg"),
+        codexRow: document.getElementById("codexRow"),
+        toast: document.getElementById("toast")
+      };
+      function show(n){ n.classList.add("show"); }
+      function hide(n){ n.classList.remove("show"); }
+
+      var toastTimer = null;
+      function toast(text){
+        el.toast.textContent = text;
+        el.toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function(){ el.toast.classList.remove("show"); }, 2200);
+      }
+
+      /* ============ Ad config (猫大厨 3D 版同款占位写法) ============ */
+      const MINI_GAME_CONFIG = {
+        rewardedAdUnitId: "",
+        interstitialAdUnitId: "",
+        bannerAdUnitId: "",
+        shareTitle: "来玩独立 3D 版《合成大西瓜》！"
+      };
+      // 一行封装：无广告环境（unitId 为空 / 无 SDK）时返回 not-configured，调用方给「演示模式」提示
+      function playRewardedAd(key, onReward){
+        var unit = MINI_GAME_CONFIG.rewardedAdUnitId;
+        var sdk = (typeof globalThis !== "undefined" ? globalThis.tt : null) || (typeof globalThis !== "undefined" ? globalThis.wx : null);
+        if (!unit || !sdk || typeof sdk.createRewardedVideoAd !== "function"){
+          toast("演示模式：接激励视频广告后此处「" + key + "」生效");
+          // 演示环境下仍执行奖励，方便试玩（真实环境走 SDK 回调）
+          if (onReward) onReward(true);
+          return;
+        }
+        try {
+          var ad = sdk.createRewardedVideoAd({ adUnitId: unit });
+          ad.onClose && ad.onClose(function(res){ if (onReward) onReward(!res || res.isEnded); });
+          ad.show().catch(function(){ ad.load().then(function(){ return ad.show(); }).catch(function(){}); });
+        } catch(e){ if (onReward) onReward(false); }
+      }
+
+      /* ============ Ad tools ============ */
+      document.getElementById("adReviveBtn").addEventListener("click", function(){
+        if (gameOver){ revive(); return; }
+        // 未判负时：清除顶部一行（轻清），作为主动工具
+        ensureAudio();
+        playRewardedAd("复活清行", function(ok){ if (ok) revive(); });
+      });
+      document.getElementById("adDoubleBtn").addEventListener("click", function(){
+        ensureAudio();
+        playRewardedAd("双倍30s", function(ok){
+          if (ok){ doubleUntil = gameClock + 30000; toast("双倍得分 30 秒生效中 ✦"); sndTool(); }
+        });
+      });
+      document.getElementById("adPickBtn").addEventListener("click", function(){
+        ensureAudio();
+        // 指定投放：给一个比当前高一级的果（封顶 4，保持只出 0-4 的投放池）
+        var target = Math.min(4, Math.max(0, currentTier + 1));
+        playRewardedAd("指定果", function(ok){
+          if (ok){ pickTier = target; toast("下一球指定投放：" + FRUITS[target].name + " 🎯"); sndTool(); }
+        });
+      });
+      document.getElementById("restartBtn").addEventListener("click", function(){ ensureAudio(); restart(); });
+      document.getElementById("overRestartBtn").addEventListener("click", function(){ ensureAudio(); restart(); });
+      document.getElementById("overReviveBtn").addEventListener("click", function(){
+        playRewardedAd("复活清行", function(ok){ if (ok) revive(); });
+      });
+      document.getElementById("codexBtn").addEventListener("click", function(){
+        toast("图鉴已点亮到：" + FRUITS[codexLit].name + "（" + (codexLit+1) + "/11 级）");
+      });
+
+      /* ============ Next preview (mini canvas rendered to face) ============ */
+      function updateNextPreview(){
+        var f = FRUITS[nextTier];
+        // render a small 2D representation on the face card
+        var inner = el.nextInner;
+        inner.innerHTML = "";
+        var cv = document.createElement("canvas");
+        cv.width = 88; cv.height = 88;
+        var c = cv.getContext("2d");
+        drawMiniFruit(c, 44, 48, nextTier);
+        inner.appendChild(cv);
+      }
+
+      function drawMiniFruit(c, x, y, tier){
+        var f = FRUITS[tier];
+        var u = 20; // fixed box
+        c.clearRect(0,0,88,88);
+        c.save();
+        c.translate(x, y);
+        var grad = c.createRadialGradient(-u*0.35, -u*0.4, u*0.1, 0, 0, u*1.3);
+        grad.addColorStop(0, f.color); grad.addColorStop(1, f.dark);
+        c.fillStyle = grad;
+        c.beginPath();
+        c.ellipse(0, 0, u*f.sx, u*f.sy, 0, 0, Math.PI*2);
+        c.fill();
+        c.strokeStyle = "rgba(0,0,0,0.15)"; c.lineWidth = 1.5; c.stroke();
+        // simple marker by shape
+        c.fillStyle = "rgba(255,255,255,0.4)";
+        c.beginPath(); c.ellipse(-u*0.3, -u*0.35, u*0.2, u*0.12, -0.6, 0, Math.PI*2); c.fill();
+        c.restore();
+      }
+
+      /* ============ Codex render ============ */
+      (function buildCodex(){
+        FRUITS.forEach(function(f, tier){
+          var item = document.createElement("div");
+          item.className = "codex-item" + (tier <= codexLit ? " lit" : "");
+          item.dataset.tier = tier;
+          var face = document.createElement("div");
+          face.className = "codex-face";
+          var cv = document.createElement("canvas");
+          cv.width = 68; cv.height = 68;
+          drawMiniFruit(cv.getContext("2d"), 34, 36, tier);
+          face.appendChild(cv);
+          var nm = document.createElement("span");
+          nm.className = "codex-name"; nm.textContent = f.name;
+          item.appendChild(face); item.appendChild(nm);
+          el.codexRow.appendChild(item);
+        });
+      })();
+      function renderCodex(){
+        Array.prototype.forEach.call(el.codexRow.children, function(item){
+          var t = parseInt(item.dataset.tier, 10);
+          item.classList.toggle("lit", t <= codexLit);
+        });
+      }
+
+
+      /* ============ Audio (WebAudio synth, plucked string) ============ */
+      var audioCtx = null, muted = false, masterGain = null;
+      var bgmTimer = null, bgmStep = 0, bgmPlaying = false;
+      function ensureAudio(){
+        if (!audioCtx){
+          try {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = muted ? 0 : 0.6;
+            masterGain.connect(audioCtx.destination);
+          } catch(e){}
+        }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+        startBGM();
+      }
+      function tone(freq, dur, type, vol, when, slideTo){
+        if (!audioCtx || muted) return;
+        var t = audioCtx.currentTime + (when || 0);
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = type || "sine";
+        o.frequency.setValueAtTime(freq, t);
+        if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol || 0.15, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(masterGain);
+        o.start(t); o.stop(t + dur + 0.03);
+      }
+      function sndDrop(){ tone(330, 0.07, "triangle", 0.10, 0, 200); tone(520, 0.05, "sine", 0.05, 0.01); }
+      function sndMerge(tier){
+        var notes = [261.6,293.7,329.6,392,440,523.3,587.3,659.3,783.99,880,1046.5];
+        var base = notes[Math.min(tier, notes.length-1)] || 440;
+        tone(base, 0.16, "triangle", 0.20);
+        tone(base * 1.5, 0.18, "triangle", 0.15, 0.05);
+        tone(base * 2, 0.14, "sine", 0.10, 0.09);
+        if (tier >= 4){ tone(base * 2.5, 0.16, "triangle", 0.09, 0.12); tone(base * 3, 0.18, "sine", 0.07, 0.16); }
+      }
+      function sndMelon(){
+        var ns = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5, 1567.98];
+        for (var i = 0; i < ns.length; i++) tone(ns[i], 0.3, "triangle", 0.16, i * 0.09);
+        var bass = [261.6, 329.6, 392, 523.25];
+        for (var j = 0; j < bass.length; j++) tone(bass[j], 0.32, "sine", 0.09, j * 0.18);
+      }
+      function sndOver(){
+        tone(392, 0.25, "sawtooth", 0.07);
+        tone(330, 0.25, "sawtooth", 0.07, 0.18);
+        tone(262, 0.45, "sawtooth", 0.07, 0.36);
+      }
+      function sndTool(){ tone(660, 0.1, "triangle", 0.14); tone(880, 0.14, "triangle", 0.12, 0.06); }
+
+      /* BGM: C major pentatonic, slow plucked pad (拨弦感), 首次交互后起播 */
+      var PENTA = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25];
+      var BGM_MELODY = [
+        0,2,4,5, 5,4,2,3, 2,4,5,4, 3,2,0,1,
+        0,2,4,5, 5,4,2,3, 2,1,0,1, 2,0,0,0
+      ];
+      var BGM_BASS = [0,0,3,3,4,4,2,2,0,0,3,3,4,4,2,2];
+      function startBGM(){
+        if (!audioCtx || bgmPlaying) return;
+        bgmPlaying = true; bgmStep = 0;
+        bgmTimer = setInterval(function(){
+          if (muted || !audioCtx) return;
+          var mi = BGM_MELODY[bgmStep % BGM_MELODY.length];
+          if (mi >= 0) tone(PENTA[mi], 0.55, "triangle", 0.05);
+          var bi = BGM_BASS[bgmStep % BGM_BASS.length];
+          if (bgmStep % 2 === 0 && bi >= 0) tone(PENTA[bi] / 2, 0.6, "sine", 0.05);
+          bgmStep++;
+        }, 430);
+      }
+      document.getElementById("muteBtn").addEventListener("click", function(){
+        muted = !muted;
+        if (masterGain) masterGain.gain.value = muted ? 0 : 0.6;
+        this.textContent = muted ? "🔇 音乐关" : "🔊 音乐开";
+        if (!muted) ensureAudio();
+      });
+
+      /* ============ Input ============ */
+      function pointerWorldX(evt){
+        var rect = glCanvas.getBoundingClientRect();
+        var px = (evt.clientX - rect.left) / rect.width;
+        return px * W; // 0..W
+      }
+      glCanvas.addEventListener("pointermove", function(e){ aimX = pointerWorldX(e); });
+      glCanvas.addEventListener("pointerdown", function(e){ aimX = pointerWorldX(e); ensureAudio(); });
+      glCanvas.addEventListener("pointerup", function(e){ aimX = pointerWorldX(e); drop(); });
+
+      /* ============ Resize ============ */
+      function fit(){
+        var rect = stage.getBoundingClientRect();
+        var w = Math.max(1, Math.floor(rect.width)), h = Math.max(1, Math.floor(rect.height));
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+      }
+      window.addEventListener("resize", fit);
+      // layout
+      (function initialFit(){
+        document.body.style.display = "flex";
+        document.body.style.alignItems = "center";
+        document.body.style.justifyContent = "center";
+        document.body.style.minHeight = "100vh";
+        document.body.style.margin = "0";
+        document.body.style.background =
+          "radial-gradient(rgba(255,143,171,.30) 2.4px, transparent 2.9px)," +
+          "radial-gradient(rgba(46,158,79,.18) 2.2px, transparent 2.7px)," +
+          "radial-gradient(rgba(245,166,35,.28) 1.9px, transparent 2.4px)," +
+          "linear-gradient(180deg,#fff0f3 0%,#fff8e6 44%,#ecf9e4 100%)";
+        document.body.style.backgroundSize = "54px 54px,76px 76px,42px 42px,100% 100%";
+        document.body.style.color = "#3d2c29";
+        document.body.style.fontFamily = "'PingFang SC','Microsoft YaHei',system-ui,sans-serif";
+        fit();
+      })();
+
+      /* ============ Main loop ============ */
+      function frame(now){
+        requestAnimationFrame(frame);
+        var dt = Math.min(33, now - lastTime);
+        lastTime = now;
+        gameClock += (gameOver ? 0 : dt);
+        try {
+          if (!paused && !gameOver){
+            stepPhysics(dt / 1000);
+            processMerges();
+            checkGameOver();
+          } else if (gameOver && !paused){
+            // settle behind overlay
+            stepPhysics(dt / 1000);
+          }
+          renderFX(now);
+          // merge pop scale (iterate a snapshot, clear finished)
+          for (var key in mergePop){
+            var mb = mergePop[key];
+            var p = (now - mb.t0) / 340;
+            if (p >= 1){
+              mb.body.mesh.scale.set(1,1,1);
+              delete mergePop[key];
+            } else {
+              var s = 0.35 + 0.65 * easeOutBack(p);
+              mb.body.mesh.scale.set(s, s, s);
+            }
+          }
+          // camera shake
+          var sx = 0, sy = 0;
+          if (shakeMag > 0){
+            var se = now - shakeT0;
+            if (se < 260){ var d = 1 - se/260; sx = (Math.random()*2-1)*shakeMag*d; sy = (Math.random()*2-1)*shakeMag*d; }
+            else { shakeMag = 0; }
+          }
+          camera.position.set(sx, 560, 880);
+          camera.lookAt(0, 300, 0);
+
+          updateAimPreview();
+          renderer.render(scene, camera);
+        } catch(err){ /* keep loop alive */ }
+      }
+      function easeOutBack(p){ var c1 = 1.70158, c3 = c1 + 1; return 1 + c3*Math.pow(p-1,3) + c1*Math.pow(p-1,2); }
+
+      function renderFX(now){
+        if (!fxCanvas) return;
+        fxCtx.clearRect(0, 0, 900, 1440);
+        // particles + confetti in screen space (project world coords)
+        particles = particles.filter(function(p){ return now - p.t0 < p.life; });
+        for (var i = 0; i < particles.length; i++){
+          var p = particles[i];
+          var sp = worldToScreen(p.x, p.y, 0);
+          var age = (now - p.t0) / 1000;
+          var alpha = Math.max(0, 1 - (now - p.t0)/p.life);
+          var px = sp.x + p.vx * age * 30 * (glCanvas.clientWidth/900);
+          var py = sp.y + p.vy * age * 30 * (glCanvas.clientHeight/1440) + age*age*120;
+          fxCtx.save();
+          fxCtx.globalAlpha = alpha;
+          fxCtx.fillStyle = p.color; fxCtx.strokeStyle = p.color;
+          if (p.shape === "star"){
+            fxCtx.translate(px, py); fxCtx.rotate(p.rot + age*4);
+            fxCtx.beginPath();
+            for (var s=0;s<10;s++){ var a=s*Math.PI/5 - Math.PI/2; var rr=(s%2===0?p.r*1.6:p.r*0.7); fxCtx[s?"lineTo":"moveTo"](Math.cos(a)*rr, Math.sin(a)*rr); }
+            fxCtx.closePath(); fxCtx.fill();
+          } else if (p.shape === "spark"){
+            fxCtx.translate(px, py); fxCtx.rotate(Math.atan2(p.vy,p.vx));
+            fxCtx.fillRect(-p.r*1.6, -1, p.r*3.2, 2);
+          } else {
+            fxCtx.beginPath(); fxCtx.arc(px, py, p.r, 0, Math.PI*2); fxCtx.fill();
+          }
+          fxCtx.restore();
+        }
+        confetti = confetti.filter(function(cf){ return now - cf.t0 < cf.life && cf.y < H + 30; });
+        for (var ci = 0; ci < confetti.length; ci++){
+          var cf = confetti[ci];
+          cf.x += cf.vx; cf.y += cf.vy; cf.rot += cf.vr;
+          var cs = worldToScreen(cf.x, cf.y, 0);
+          fxCtx.save();
+          fxCtx.translate(cs.x, cs.y); fxCtx.rotate(cf.rot);
+          fxCtx.globalAlpha = Math.max(0, 1 - (now - cf.t0)/cf.life);
+          fxCtx.fillStyle = cf.color;
+          fxCtx.fillRect(-cf.w/2, -cf.h/2, cf.w, cf.h);
+          fxCtx.restore();
+        }
+        // score popups (world-to-screen)
+        popups = popups.filter(function(pp){ return now - pp.t0 < 900; });
+        fxCtx.textAlign = "center";
+        for (var k = 0; k < popups.length; k++){
+          var pp = popups[k];
+          var q = (now - pp.t0) / 900;
+          var sc = worldToScreen(pp.x, pp.y - q*40, 0);
+          var scale = q < 0.18 ? 0.6 + (q/0.18)*0.55 : 1.15;
+          fxCtx.save();
+          fxCtx.translate(sc.x, sc.y); fxCtx.scale(scale, scale);
+          fxCtx.globalAlpha = 1 - q*q;
+          fxCtx.font = "900 26px sans-serif";
+          fxCtx.lineWidth = 5; fxCtx.strokeStyle = "rgba(255,255,255,0.95)";
+          fxCtx.strokeText(pp.text, 0, 0);
+          var g = fxCtx.createLinearGradient(0,-22,0,6);
+          g.addColorStop(0,"#ff9f1a"); g.addColorStop(1,"#e63950");
+          fxCtx.fillStyle = g; fxCtx.fillText(pp.text, 0, 0);
+          fxCtx.restore();
+        }
+        fxCtx.globalAlpha = 1;
+      }
+
+      updateNextPreview();
+      setAimFruitMesh(currentTier); // build the floating aim fruit once
+      el.bestVal.textContent = String(best);
+      renderCodex();
+      fit();
+      requestAnimationFrame(frame);
+    })();
+    </script>
+  </body>
+</html>
+
