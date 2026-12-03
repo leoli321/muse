@@ -223,11 +223,53 @@ const LEVELS = [
 ];
 const W = 420;
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+/* 老 WebView 兼容：roundRect 缺失时补一个等效实现，避免 draw 每帧抛错 */
+if(window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.roundRect){
+  CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){
+    r=Math.min(typeof r==='number'?r:0,w/2,h/2);
+    this.moveTo(x+r,y); this.arcTo(x+w,y,x+w,y+h,r); this.arcTo(x+w,y+h,x,y+h,r);
+    this.arcTo(x,y+h,x,y,r); this.arcTo(x,y,x+w,y,r); this.closePath(); return this; };
+}
 
-/* ---------- 存档 ---------- */
-let save = JSON.parse(localStorage.getItem('pixelcat_save')||'null') ||
-  { coins:0, unlocked:1, stars:{}, gallery:[] };
-function persist(){ localStorage.setItem('pixelcat_save', JSON.stringify(save)); }
+/* ---------- 存档（带容错：存储不可用/坏档都不许拖垮初始化） ---------- */
+const SAVE_KEY='pixelcat_save_v2', LEGACY_KEY='pixelcat_save';
+const store=(()=>{ /* 安全存储层：localStorage 被拒（如沙箱预览/WebView）时自动降级内存存档 */
+  let ok=false; const mem={};
+  try{ const t='__pxcat_probe__'; localStorage.setItem(t,'1'); localStorage.removeItem(t); ok=true; }
+  catch(e){ console.warn('[pixelcat] localStorage 不可用，改用内存存档（本次会话内有效）', e); }
+  return {
+    get(k){ if(ok){ try{ return localStorage.getItem(k); }catch(e){ ok=false; console.warn('[pixelcat] localStorage 读取被拒，降级内存存档', e); } }
+            return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null; },
+    set(k,v){ if(ok){ try{ localStorage.setItem(k,v); return; }catch(e){ ok=false; console.warn('[pixelcat] localStorage 写入被拒，降级内存存档', e); } }
+            mem[k]=v; }
+  };
+})();
+function validSave(s){ /* schema 校验：逐字段清洗，坏字段丢弃，不合法整体重置 */
+  if(!s||typeof s!=='object'||Array.isArray(s)) return null;
+  const out={ coins:0, unlocked:1, stars:{}, gallery:[] };
+  if(Number.isFinite(s.coins)&&s.coins>=0) out.coins=Math.floor(s.coins);
+  if(Number.isInteger(s.unlocked)) out.unlocked=Math.min(LEVELS.length,Math.max(1,s.unlocked));
+  if(s.stars&&typeof s.stars==='object'&&!Array.isArray(s.stars)){
+    for(const k in s.stars){ const i=+k, v=s.stars[k];
+      if(Number.isInteger(i)&&i>=0&&i<LEVELS.length&&Number.isInteger(v)&&v>=1&&v<=3) out.stars[i]=v; }
+  }
+  if(Array.isArray(s.gallery))
+    out.gallery=[...new Set(s.gallery.filter(i=>Number.isInteger(i)&&i>=0&&i<LEVELS.length))];
+  return out;
+}
+function loadSave(){
+  for(const k of [SAVE_KEY, LEGACY_KEY]){ /* 先读 v2 键，没有再迁移 v1 旧档 */
+    let raw=null;
+    try{ raw=store.get(k); }catch(e){ console.warn('[pixelcat] 存档读取异常', e); }
+    if(!raw) continue;
+    try{ const v=validSave(JSON.parse(raw)); if(v) return v;
+         console.warn('[pixelcat] 存档 '+k+' 结构异常，已重置为初始存档'); }
+    catch(e){ console.warn('[pixelcat] 存档 '+k+' 已损坏，已重置为初始存档', e); }
+  }
+  return { coins:0, unlocked:1, stars:{}, gallery:[] };
+}
+let save = loadSave();
+function persist(){ try{ store.set(SAVE_KEY, JSON.stringify(save)); }catch(e){ console.warn('[pixelcat] 存档写入失败', e); } }
 
 /* ---------- 音频（WebAudio 合成） ---------- */
 let AC=null, musicOn=true, bgmTimer=null, bgmStep=0;
@@ -290,6 +332,7 @@ function buildCannons(level){
   return dock;
 }
 function startLevel(idx){
+  if(!LEVELS[idx]){ console.warn('[pixelcat] 关卡数据异常，回退第 1 关', idx); idx=0; }
   const level=LEVELS[idx];
   const cells=[];
   level.rows.forEach((r,y)=>{ [...r].forEach((ch,x)=>{ if(ch!=='.') cells.push({x,y,color:ch,alive:true,shake:0}); }); });
@@ -485,7 +528,15 @@ document.getElementById('galleryClose').addEventListener('click',hideAll);
 
 /* ---------- 主循环 ---------- */
 let lastT=performance.now();
+function drawFallback(){
+  try{ ctx.clearRect(0,0,W,cv.height);
+    ctx.fillStyle='#97754f'; ctx.font='bold 16px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('游戏加载遇到问题，请刷新页面重试', W/2, 120);
+    ctx.font='12px sans-serif'; ctx.fillText('（存档不受影响）', W/2, 146);
+  }catch(e){}
+}
 function frame(now){
+  try{
   const dt=Math.min(50,now-lastT); lastT=now;
   if(G&&!G.over){
     /* 炮台开火 */
@@ -519,6 +570,9 @@ function frame(now){
   }
   draw();
   requestAnimationFrame(frame);
+  }catch(e){ /* 主循环异常只报一次并画兜底提示，不许整页空白刷屏抛错 */
+    if(!frame._err){ frame._err=1; console.error('[pixelcat] 主循环异常，已停循环', e); drawFallback(); }
+  }
 }
 function draw(){
   ctx.clearRect(0,0,W,cv.height);
@@ -594,7 +648,14 @@ window.PXCAT={ get G(){return G;}, startLevel, pickDock, doRescue, doShuffle,
   exposedColors:()=>[...exposedColors()], cannonTarget, remaining,
   dockPos, beltPos, save:()=>save };
 
-startLevel(0);
+/* ---------- 启动（容错：单点失败也要把棋盘框架画出来并给出提示） ---------- */
+try{ startLevel(0); }
+catch(e){
+  console.error('[pixelcat] 初始化失败', e);
+  document.getElementById('lvlName').textContent='第 1 关 · '+LEVELS[0].name;
+  setHint('初始化出了点问题，请刷新页面重试（存档不受影响）');
+  drawFallback();
+}
 requestAnimationFrame(frame);
 </script>
 </body>
