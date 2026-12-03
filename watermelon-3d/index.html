@@ -279,7 +279,8 @@
         { name:"桃子",   r:89,  color:"#ffb59e", dark:"#ef8a6d", shape:"peach",      sx:1,    sy:0.97, top:0.95 },
         { name:"菠萝",   r:103, color:"#f7c948", dark:"#d9a41c", shape:"pineapple",  sx:0.78, sy:1.12, top:1.08 },
         { name:"哈密瓜", r:117, color:"#a8dba8", dark:"#79b877", shape:"melon",      sx:1.12, sy:0.9,  top:0.9  },
-        { name:"西瓜",   r:132, color:"#3fae5a", dark:"#27793d", shape:"watermelon", sx:1.06, sy:0.96, top:0.95 }
+        { name:"西瓜",   r:132, color:"#3fae5a", dark:"#27793d", shape:"watermelon", sx:1.06, sy:0.96, top:0.95 },
+        { name:"金西瓜", r:132, color:"#f6c945", dark:"#d99a16", shape:"goldmelon",  sx:1.06, sy:0.96, top:0.95 }
       ];
       var SPAWN_WEIGHTS = [34, 28, 20, 12, 6]; // tiers 0..4 only
       function mergeScore(tier){ return (tier + 1) * (tier + 2) / 2; }
@@ -297,8 +298,8 @@
       /* ============ Scene layout (world units = original 2D px) ============ */
       var W = 420, H = 660;          // board inner size
       var DEPTH = 150;              // box interior depth (z)
-      var LINE_Y = 128;            // danger line (world y)
-      var DROP_Y = 62;             // aim fruit height (world y)
+      var LINE_Y = H - 128;        // danger line (world y; y-up world: 128 below the rim, matches 2D original)
+      var DROP_Y = H - 62;         // aim fruit height (world y; y-up world: 62 below the rim, matches 2D original)
       var WALL = 30;               // wall thickness
       var FLOOR = -2;             // floor top surface (world y)
       var Z_HALF = DEPTH / 2;      // z clamp half-range
@@ -670,6 +671,18 @@
             group.add(wstem);
             break;
           }
+          case "goldmelon": {
+            var gb = new THREE.Mesh(bodyGeo(f.sx, f.sy, 24), mat);
+            gb.castShadow = true;
+            group.add(gb);
+            var gshell = new THREE.Mesh(new THREE.SphereGeometry(R*f.sx*1.02, 24, 16), new THREE.MeshLambertMaterial({ map: goldmelonTex(), transparent: true, opacity: 0.9 }));
+            gshell.scale.set(f.sx, f.sy, 1);
+            group.add(gshell);
+            var gstem = new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.8,R*0.3,6), new THREE.MeshLambertMaterial({ color: 0x8a5a10 }));
+            gstem.position.set(0, R*0.95, 0);
+            group.add(gstem);
+            break;
+          }
           default: {
             var fb = new THREE.Mesh(bodyGeo(f.sx, f.sy, 18), mat);
             fb.castShadow = true;
@@ -696,6 +709,32 @@
             c.lineWidth = 14;
             c.strokeStyle = "rgba(22,94,40,0.9)";
             c.stroke();
+          }
+        });
+      }
+      function goldmelonTex(){
+        return canvasTex(256, function(c, s){
+          c.clearRect(0,0,s,s);
+          c.fillStyle = "#f6c945";
+          c.fillRect(0,0,s,s);
+          // wavy deep-gold stripes (same rhythm as watermelon, golden palette)
+          for (var i = 0; i < 6; i++){
+            var x = s/6 * i + s/12;
+            c.beginPath();
+            for (var y = 0; y < s; y += 4){
+              var off = Math.sin(y*0.05 + i)*6;
+              if (y === 0) c.moveTo(x+off, y); else c.lineTo(x+off, y);
+            }
+            c.lineWidth = 14;
+            c.strokeStyle = "rgba(176,116,10,0.85)";
+            c.stroke();
+          }
+          // sparkle flecks
+          c.fillStyle = "rgba(255,246,200,0.9)";
+          for (var k = 0; k < 26; k++){
+            c.beginPath();
+            c.arc(Math.random()*s, Math.random()*s, 1.6 + Math.random()*1.8, 0, Math.PI*2);
+            c.fill();
           }
         });
       }
@@ -775,6 +814,23 @@
             if (b.merging) continue;
             b.vy -= GRAVITY * h;
             b.vx *= AIR_DRAG; b.vy *= AIR_DRAG; b.vz *= AIR_DRAG;
+            // landing micro-adsorption: a freshly dropped fruit is gently steered
+            // toward a same-tier fruit below it, so near-misses still connect
+            // (anti "unlucky bounce" deaths; deliberately subtle)
+            if (b.aimAssistUntil && performance.now() < b.aimAssistUntil && b.vy < 40){
+              var aDx = null, aDy = Infinity;
+              for (var k = 0; k < bodies.length; k++){
+                var tg = bodies[k];
+                if (tg === b || tg.dead || tg.merging || tg.tier !== b.tier) continue;
+                var ddx = tg.x - b.x, ddy = b.y - tg.y;
+                if (ddy > 0 && ddy < b.rad * 3.2 && Math.abs(ddx) < (b.rad + tg.rad) * 0.75 && ddy < aDy){
+                  aDy = ddy; aDx = ddx;
+                }
+              }
+              if (aDx !== null){
+                b.vx += Math.max(-1, Math.min(1, aDx / 40)) * 170 * h;
+              }
+            }
             b.x += b.vx * h;
             b.y += b.vy * h;
             b.z += b.vz * h;
@@ -844,6 +900,16 @@
               }
             }
           }
+          // squeeze buffer near the danger line: damp upward ejection so pile
+          // pressure alone cannot pop a fruit over the line (anti cheap deaths)
+          for (var q = 0; q < bodies.length; q++){
+            var qb = bodies[q];
+            if (qb.merging) continue;
+            var qTop = qb.y + qb.rad * FRUITS[qb.tier].top;
+            if (qTop > LINE_Y - 46 && qb.vy > 90){
+              qb.vy = 90 + (qb.vy - 90) * 0.35;
+            }
+          }
         }
         // sync meshes
         for (var m = 0; m < bodies.length; m++){
@@ -874,11 +940,26 @@
       function doMerge(A, B, tier){
         var mx = (A.x + B.x)/2, my = (A.y + B.y)/2, mz = (A.z + B.z)/2;
         removeBody(A); removeBody(B);
+        var combo = registerCombo(performance.now());
         if (tier >= FRUITS.length - 1){
-          // two watermelons vanish
-          addScore(100, mx, my);
+          // two GOLD melons collide -> grand burst: clears nearby small fruit.
+          // (The endgame is never a dead end: watermelon+watermelon = gold melon,
+          //  gold+gold = screen-clearing burst.)
+          var cleared = 0;
+          bodies.slice().forEach(function(o){
+            if (o.dead) return;
+            var dx = o.x - mx, dy = o.y - my;
+            if (o.tier <= 3 && dx*dx + dy*dy < 310*310){
+              burst(o.x, o.y, o.tier, "burst");
+              removeBody(o);
+              cleared++;
+            }
+          });
+          addScore(500 + cleared * 5, mx, my);
+          if (combo >= 2) popups.push({ x: mx, y: my - 150, text: "COMBO ×" + combo, t0: performance.now(), big: true });
           burst(mx, my, tier, "vanish");
           launchConfetti();
+          shakeT0 = performance.now(); shakeMag = 10;
           sndMelon();
           return;
         }
@@ -890,20 +971,37 @@
         nb.merging = false;
         mergePop[nb] = { t0: performance.now(), body: nb };
         addScore(mergeScore(nt), mx, my - FRUITS[nt].r);
+        if (combo >= 2){
+          popups.push({ x: mx, y: my - FRUITS[nt].r - 30, text: "COMBO ×" + combo, t0: performance.now(), big: true });
+        }
         burst(mx, my, nt, "merge");
-        sndMerge(nt);
+        sndMerge(nt, combo);
         // codex light up
         if (nt > codexLit){ codexLit = nt; saveCodex(); renderCodex(); }
         if (nt === FRUITS.length - 1){
+          // hidden tier: GOLD watermelon is born
+          addScore(300, mx, my - FRUITS[nt].r - 60);
+          launchConfetti();
+          sndMelon();
+          showMelonCelebration("👑 金西瓜诞生！ 👑", "隐藏级达成 · 已收入图鉴");
+        } else if (nt === FRUITS.length - 2){
           launchConfetti();
           sndMelon();
           if (!melonShownThisGame){
             melonShownThisGame = true;
-            showMelonCelebration();
+            showMelonCelebration("🎉 合成大西瓜！ 🎉", "再合出一个大西瓜，就能出金西瓜！");
           }
         }
       }
       var mergePop = {};
+
+      /* ============ Combo (chain merges within 1.6s) ============ */
+      var comboCount = 0, comboLastAt = 0;
+      function registerCombo(now){
+        if (now - comboLastAt <= 1600) comboCount++; else comboCount = 1;
+        comboLastAt = now;
+        return comboCount;
+      }
 
 
       /* ============ State ============ */
@@ -915,6 +1013,7 @@
       var gameOver = false;
       var paused = false;
       var overflowFrames = 0;
+      var warnLevel = 0, warnSndAt = 0;
       var melonShownThisGame = false;
       var doubleUntil = 0;      // 双倍得分截止 (game-time ms)
       var pickTier = -1;        // 指定投放待生效
@@ -957,6 +1056,7 @@
         x = Math.max(-W/2 + halfW + 4, Math.min(W/2 - halfW - 4, x));
         var b = makeBody(tier, x, DROP_Y, 0);
         b.vy = -20;
+        b.aimAssistUntil = performance.now() + 1300;
         sndDrop();
         currentTier = nextTier;
         nextTier = randomSpawnTier();
@@ -984,9 +1084,28 @@
         } else {
           overflowFrames = Math.max(0, overflowFrames - 3);
         }
-        // danger line visual pulse
+        // graded danger warning: 0 safe / 1 caution (yellow) / 2 danger (red flash + beeps)
+        var pileTop = 0;
+        for (var j = 0; j < bodies.length; j++){
+          var bb = bodies[j];
+          var tp = bb.y + FRUITS[bb.tier].r * FRUITS[bb.tier].top;
+          if (tp > pileTop) pileTop = tp;
+        }
+        warnLevel = pileTop >= LINE_Y ? 2 : (pileTop >= LINE_Y - 95 ? 1 : 0);
         var dl = scene.getObjectByName("dangerLine");
-        if (dl){ dl.material.opacity = overflowFrames > 25 ? 0.9 : 0.4; }
+        if (dl){
+          if (warnLevel === 2){
+            dl.material.color.setHex(0xe5484d);
+            dl.material.opacity = 0.65 + 0.35 * Math.sin(now * 0.02);
+            if (now - warnSndAt > 520){ warnSndAt = now; sndWarn(); }
+          } else if (warnLevel === 1){
+            dl.material.color.setHex(0xf5a623);
+            dl.material.opacity = 0.78;
+          } else {
+            dl.material.color.setHex(0xe5484d);
+            dl.material.opacity = overflowFrames > 25 ? 0.9 : 0.4;
+          }
+        }
       }
 
       function triggerGameOver(){
@@ -1022,6 +1141,7 @@
         nextTier = randomSpawnTier();
         updateNextPreview();
         gameOver = false; paused = false; overflowFrames = 0;
+        comboCount = 0; comboLastAt = 0; warnLevel = 0;
         melonShownThisGame = false; doubleUntil = 0; pickTier = -1;
         cooldownUntil = 0;
         hide(el.overOverlay); hide(el.melonOverlay);
@@ -1074,8 +1194,10 @@
         bannerT0 = performance.now();
         shakeT0 = performance.now(); shakeMag = 6;
       }
-      function showMelonCelebration(){
+      function showMelonCelebration(title, sub){
         ensureFXCanvas();
+        if (title) el.melonOverlay.querySelector(".mb-title").textContent = title;
+        if (sub) el.melonOverlay.querySelector(".mb-sub").textContent = sub;
         el.melonOverlay.classList.add("show");
         setTimeout(function(){ el.melonOverlay.classList.remove("show"); }, 2600);
       }
@@ -1251,9 +1373,11 @@
         o.start(t); o.stop(t + dur + 0.03);
       }
       function sndDrop(){ tone(330, 0.07, "triangle", 0.10, 0, 200); tone(520, 0.05, "sine", 0.05, 0.01); }
-      function sndMerge(tier){
+      function sndMerge(tier, combo){
         var notes = [261.6,293.7,329.6,392,440,523.3,587.3,659.3,783.99,880,1046.5];
         var base = notes[Math.min(tier, notes.length-1)] || 440;
+        // combo ladder: each chain step raises the pluck pitch a notch
+        base *= 1 + Math.min(Math.max((combo || 1) - 1, 0), 6) * 0.07;
         tone(base, 0.16, "triangle", 0.20);
         tone(base * 1.5, 0.18, "triangle", 0.15, 0.05);
         tone(base * 2, 0.14, "sine", 0.10, 0.09);
@@ -1271,6 +1395,7 @@
         tone(262, 0.45, "sawtooth", 0.07, 0.36);
       }
       function sndTool(){ tone(660, 0.1, "triangle", 0.14); tone(880, 0.14, "triangle", 0.12, 0.06); }
+      function sndWarn(){ tone(1174.7, 0.07, "square", 0.045); tone(1174.7, 0.07, "square", 0.045, 0.11); }
 
       /* BGM: C major pentatonic, slow plucked pad (拨弦感), 首次交互后起播 */
       var PENTA = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25];
@@ -1430,11 +1555,12 @@
           fxCtx.save();
           fxCtx.translate(sc.x, sc.y); fxCtx.scale(scale, scale);
           fxCtx.globalAlpha = 1 - q*q;
-          fxCtx.font = "900 26px sans-serif";
-          fxCtx.lineWidth = 5; fxCtx.strokeStyle = "rgba(255,255,255,0.95)";
+          fxCtx.font = "900 " + (pp.big ? 44 : 26) + "px sans-serif";
+          fxCtx.lineWidth = pp.big ? 7 : 5; fxCtx.strokeStyle = "rgba(255,255,255,0.95)";
           fxCtx.strokeText(pp.text, 0, 0);
           var g = fxCtx.createLinearGradient(0,-22,0,6);
-          g.addColorStop(0,"#ff9f1a"); g.addColorStop(1,"#e63950");
+          if (pp.big){ g.addColorStop(0,"#ffd93d"); g.addColorStop(1,"#ff8a00"); }
+          else { g.addColorStop(0,"#ff9f1a"); g.addColorStop(1,"#e63950"); }
           fxCtx.fillStyle = g; fxCtx.fillText(pp.text, 0, 0);
           fxCtx.restore();
         }
@@ -1445,6 +1571,16 @@
       setAimFruitMesh(currentTier); // build the floating aim fruit once
       el.bestVal.textContent = String(best);
       renderCodex();
+      // QA hook (headless verification): read-only state + body factory
+      window.__wm3d = {
+        FRUITS: FRUITS, bodies: bodies, makeBody: makeBody, drop: drop, restart: restart,
+        get score(){ return score; },
+        get combo(){ return comboCount; },
+        get warnLevel(){ return warnLevel; },
+        get codexLit(){ return codexLit; },
+        get gameOver(){ return gameOver; },
+        get LINE_Y(){ return LINE_Y; }
+      };
       fit();
       requestAnimationFrame(frame);
     })();
