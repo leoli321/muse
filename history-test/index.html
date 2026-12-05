@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>历史人物原型测试</title>
+<style>
+  :root{
+    --bg:#f5f1e8; --bg2:#efe9dc; --card:#faf7ef;
+    --ink:#2f3a36; --ink2:#6b7670; --ink3:#9aa59d;
+    --line:#d9d2c0; --accent:#3f5d4e; --gold:#a8834b;
+    --danger:#a34f42;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%}
+  body{
+    background:var(--bg);color:var(--ink);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Source Han Sans SC","Noto Sans CJK SC",system-ui,sans-serif;
+    line-height:1.6;min-height:100vh;overflow-x:hidden;
+    background-image:radial-gradient(circle at 85% 8%, rgba(168,131,75,.06) 0%, transparent 40%),radial-gradient(circle at 10% 90%, rgba(63,93,78,.05) 0%, transparent 35%);
+  }
+  .wrap{max-width:420px;margin:0 auto;padding:16px 16px 40px}
+  .screen{display:none}
+  .screen.active{display:block;animation:fadein .45s ease}
+  @keyframes fadein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  /* 水墨装饰 */
+  .inkmark{font-family:"STKaiti","KaiTi","Kaiti SC",serif}
+  .seal{
+    display:inline-block;background:#b0413a;color:#f6f2e8;font-size:11px;
+    padding:2px 6px;border-radius:2px;letter-spacing:1px;vertical-align:middle;
+    font-family:"STKaiti","KaiTi",serif;
+  }
+
+  /* ---------- 授权页 ---------- */
+  #unlock{padding-top:48px}
+  .logo-ink{
+    width:120px;height:120px;margin:0 auto 18px;
+    border-radius:50%;background:radial-gradient(circle at 35% 30%, #fdfbf4, #efe8d6 75%);
+    display:flex;align-items:center;justify-content:center;flex-direction:column;
+    box-shadow:inset 0 0 0 1px var(--line), 0 6px 18px rgba(63,93,78,.10);
+  }
+  .logo-ink .zi{font-size:44px;font-family:"STKaiti","KaiTi",serif;color:var(--accent);line-height:1}
+  .logo-ink .sub{font-size:12px;color:var(--ink2);letter-spacing:4px;margin-top:6px}
+  h1.title{text-align:center;font-size:22px;font-weight:600;letter-spacing:2px;margin-bottom:6px}
+  .subtitle{text-align:center;color:var(--ink2);font-size:13px;margin-bottom:26px}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:18px 16px;margin-bottom:14px;
+  }
+  .card h3{font-size:14px;font-weight:600;margin-bottom:10px;color:var(--accent)}
+  .rules li{font-size:13px;color:var(--ink2);margin:0 0 8px 18px}
+  label.fl{display:block;font-size:13px;color:var(--ink2);margin-bottom:6px}
+  input.code{
+    width:100%;border:1px solid var(--line);background:#fffdf7;border-radius:8px;
+    font-size:16px;letter-spacing:3px;text-align:center;padding:12px 8px;color:var(--ink);
+    font-family:inherit;outline:none;
+  }
+  input.code:focus{border-color:var(--accent)}
+  .err{font-size:12px;color:var(--danger);margin-top:6px;min-height:16px}
+  .btn{
+    display:block;width:100%;border:none;border-radius:8px;cursor:pointer;
+    background:var(--accent);color:#f6f2e8;font-size:16px;letter-spacing:4px;
+    padding:13px 0;margin-top:10px;font-family:inherit;
+    transition:opacity .2s;
+  }
+  .btn:active{opacity:.8}
+  .btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent);font-size:14px;padding:10px 0;margin-top:8px}
+  .footnote{text-align:center;font-size:11px;color:var(--ink3);margin-top:20px;line-height:1.8}
+
+  /* ---------- 答题页 ---------- */
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .back{
+    background:transparent;border:1px solid var(--line);color:var(--ink2);
+    border-radius:6px;font-size:12px;padding:4px 10px;cursor:pointer;font-family:inherit;
+  }
+  .qcount{font-size:12px;color:var(--ink2);letter-spacing:1px}
+  .progress{height:4px;background:var(--line);border-radius:2px;margin-bottom:20px;overflow:hidden}
+  .progress i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s ease;border-radius:2px}
+  .qstem{
+    background:var(--card);border:1px solid var(--line);border-left:3px solid var(--accent);
+    border-radius:8px;padding:16px 14px;margin-bottom:14px;
+    font-size:16px;line-height:1.7;min-height:64px;
+  }
+  .qstem .tag{font-size:11px;color:var(--ink3);display:block;margin-bottom:6px;letter-spacing:2px}
+  .opt{
+    display:block;width:100%;text-align:left;background:#fffdf7;border:1px solid var(--line);
+    border-radius:8px;padding:13px 14px;margin-bottom:10px;font-size:14px;color:var(--ink);
+    cursor:pointer;font-family:inherit;line-height:1.55;transition:all .15s;
+  }
+  .opt:active{transform:scale(.985)}
+  .opt.sel{border-color:var(--accent);background:#eef3ee;box-shadow:inset 0 0 0 1px var(--accent)}
+  .opt .k{
+    display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:4px;
+    background:var(--bg2);color:var(--ink2);font-size:12px;margin-right:8px;
+    font-family:"STKaiti","KaiTi",serif;
+  }
+  .opt.sel .k{background:var(--accent);color:#f6f2e8}
+  .navrow{display:flex;gap:10px;margin-top:6px}
+  .navrow .btn{flex:1;font-size:14px;letter-spacing:2px;padding:11px 0}
+  .hint{text-align:center;font-size:11px;color:var(--ink3);margin-top:12px}
+
+  /* ---------- 结果页 ---------- */
+  .res-head{
+    text-align:center;padding:26px 0 18px;
+  }
+  .res-head .yi{font-size:34px;font-family:"STKaiti","KaiTi",serif;color:var(--accent);line-height:1.3}
+  .res-head .name{font-size:13px;color:var(--ink2);letter-spacing:6px;margin-top:8px}
+  .res-card{
+    background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:16px 14px;margin-bottom:12px;
+  }
+  .res-card h4{
+    font-size:13px;color:var(--gold);letter-spacing:2px;margin-bottom:8px;
+    display:flex;align-items:center;gap:6px;
+  }
+  .res-card h4::before{content:"";width:4px;height:13px;background:var(--gold);border-radius:2px;display:inline-block}
+  .res-card p,.res-card li{font-size:14px;color:var(--ink);line-height:1.8}
+  .res-card ul{margin-left:18px}
+  .res-card li{margin-bottom:4px}
+  .quote{
+    background:linear-gradient(180deg,#f8f4e8,#f1ebdb);border:1px dashed var(--line);
+    border-radius:8px;padding:12px 14px;margin-top:4px;
+  }
+  .quote .q{text-align:center;font-size:16px;color:var(--accent);font-family:"STKaiti","KaiTi",serif;letter-spacing:2px}
+  .quote .src{text-align:center;font-size:11px;color:var(--ink3);margin-top:4px}
+  .dims{margin-top:14px}
+  .dims h4{font-size:13px;color:var(--ink2);letter-spacing:2px;margin-bottom:10px;text-align:center}
+  .dim-row{display:flex;align-items:center;margin-bottom:8px}
+  .dim-row .lab{width:64px;font-size:12px;color:var(--ink2);text-align:right;margin-right:10px;flex-shrink:0}
+  .dim-row .bar{flex:1;height:8px;background:var(--bg2);border-radius:4px;overflow:hidden}
+  .dim-row .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--gold));border-radius:4px;transition:width .8s ease}
+  .dim-row .pct{width:40px;font-size:11px;color:var(--ink3);text-align:right;margin-left:8px;flex-shrink:0}
+  .share-area{margin-top:18px}
+  .share-area h4{text-align:center;font-size:13px;color:var(--ink2);letter-spacing:2px;margin-bottom:10px}
+  #shareCanvas{display:block;width:100%;max-width:340px;margin:0 auto;border:1px solid var(--line);border-radius:8px;background:#f5f1e8}
+  .save-tip{text-align:center;font-size:11px;color:var(--ink3);margin-top:8px;line-height:1.7}
+  .again{text-align:center;margin-top:16px}
+
+  /* 结果页顶部返回解锁/重测 */
+  .result-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ 授权解锁页 ============ -->
+  <section id="unlock" class="screen active">
+    <div class="logo-ink">
+      <div class="zi inkmark">史</div>
+      <div class="sub">原型测试</div>
+    </div>
+    <h1 class="title inkmark">你骨子里最像哪位历史人物？</h1>
+    <p class="subtitle">二十四问 · 八种原型 · 一镜识己</p>
+
+    <div class="card">
+      <h3>开测须知</h3>
+      <ul class="rules">
+        <li>全程约 3 分钟，24 道情景单选题，凭第一反应作答。</li>
+        <li>本地计分、无需联网、不收集任何个人信息。</li>
+        <li>结果可无限次重测，分享卡长按保存即可转发。</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3>输入授权码</h3>
+      <label class="fl" for="codeInput">购买时随附的授权码</label>
+      <input id="codeInput" class="code" type="text" placeholder="请输入授权码" autocomplete="off">
+      <div id="codeErr" class="err"></div>
+      <button id="unlockBtn" class="btn" type="button">开 始 测 试</button>
+    </div>
+    <p class="footnote">授权码仅限个人使用 · 请勿截图外传<br>测试结果为趣味解读，不构成专业心理评估</p>
+  </section>
+
+  <!-- ============ 答题页 ============ -->
+  <section id="quiz" class="screen">
+    <div class="topbar">
+      <button id="backBtn" class="back" type="button">← 返回</button>
+      <span id="qCount" class="qcount">1 / 24</span>
+    </div>
+    <div class="progress"><i id="pbar"></i></div>
+    <div class="qstem">
+      <span class="tag" id="qTag">情景题</span>
+      <span id="qText"></span>
+    </div>
+    <div id="opts"></div>
+    <div class="navrow">
+      <button id="prevBtn" class="btn ghost" type="button">上一题</button>
+      <button id="nextBtn" class="btn" type="button">下一题</button>
+    </div>
+    <p class="hint">点选项自动进入下一题 · 随时可返回改答</p>
+  </section>
+
+  <!-- ============ 结果页 ============ -->
+  <section id="result" class="screen">
+    <div class="result-top">
+      <span></span>
+      <button id="redoBtn" class="back" type="button">重新测一次</button>
+    </div>
+    <div class="res-head">
+      <div class="yi" id="resYi"></div>
+      <div class="name">你 的 历 史 原 型</div>
+    </div>
+
+    <div class="res-card">
+      <h4>性格解读</h4>
+      <p id="resRead"></p>
+    </div>
+    <div class="res-card">
+      <h4>优势与短板</h4>
+      <ul>
+        <li id="resPro"></li>
+        <li id="resCon"></li>
+      </ul>
+    </div>
+    <div class="res-card">
+      <h4>留给后世的一句</h4>
+      <div class="quote">
+        <div class="q" id="resQuote"></div>
+        <div class="src" id="resQuoteSrc"></div>
+      </div>
+    </div>
+
+    <div class="dims">
+      <h4>八维倾向</h4>
+      <div id="dimList"></div>
+    </div>
+
+    <div class="share-area">
+      <h4>分享卡</h4>
+      <canvas id="shareCanvas" width="680" height="800"></canvas>
+      <p class="save-tip">长按图片（手机）或右键「图片另存为」（电脑）保存<br>保存图片后转发，让朋友也来测一测</p>
+    </div>
+    <div class="again">
+      <button id="unlockBackBtn" class="btn ghost" type="button">返回首页</button>
+    </div>
+  </section>
+
+</div>
+
+<script>
+/* ================= CONFIG 区 =================
+   修改下方变量即可换授权码 / 测试标题 / 副标题 */
+var CONFIG = {
+  unlockCode: "LEO2025",   // ← 授权码改这里
+  title: "你骨子里最像哪位历史人物？",
+  subtitle: "二十四问 · 八种原型 · 一镜识己"
+};
+/* ================================================= */
+
+/* ---------- 题库：24 题 × 4 选项，每选项对应 8 个原型之一 ----------
+   原型键：lb=李白 ss=苏轼 lqz=李清照 wzt=武则天 zgl=诸葛亮 cc=曹操 tyy=陶渊明 wyy=王阳明
+   计分：每答对（每选）该原型 +1，最终取最高分，并列取「更沉稳」维度（见 TIEBREAK） */
+var PERSONAS = {
+  lb:  {name:"李白", yi:"谪仙 · 以诗酒为剑",
+        read:"你骨子里是位谪仙人。心里装着一整个江湖，对不公允的事会当场皱眉、当场说破，劝不住也不拧巴，转身就去喝酒。你讨厌把日子过成表格，觉得活着的劲头比活着的章法要紧。朋友聚你永远是那个先点火的人，可一旦热了，也最容易烧到自己和身边人。你的长处是感染力，你的功课是落地：想法一百个，能钉进土里的常常只有一个。",
+        pro:"感染力与直觉惊人，能让冷场变沸腾",
+        con:"容易上头下头快，计划性偏弱，承诺常在情绪后头",
+        quote:"天生我材必有用，千金散尽还复来。",
+        src:"李白 · 将进酒"},
+  ss:  {name:"苏轼", yi:"旷达 · 把苦日子过成段子",
+        read:"你骨子里是个把苦日子过成段子的人。被贬不喊冤，下雨不躲雨，被坑了先笑出来。你的底色是热闹里的安稳：桌上坐满人，心里不慌。你嘴上调侃，心里其实比谁都认真，只是不认死理。你信「人生处处是主场」，所以换个城市、换份工作，你都能三周后活得比谁都舒展。你的功课不在能力，在于学会给重要的事留严肃的时间，别什么都当段子。",
+        pro:"抗压与适应力一流，危机里也能保持幽默",
+        con:"太会自我开解，偶尔把该认真处理的问题也消化过去了",
+        quote:"人生如逆旅，我亦是行人。",
+        src:"苏轼 · 定风波"},
+  lqz:{name:"李清照", yi:"深婉 · 敏感处最见真章",
+        read:"你骨子里是位深婉人。你对外界声音的接收量远超常人：一句无意的话，你心里会来回过三遍；一段曲子里的停顿，你听得出弦外之音。这份敏感是刀，也是盾——它让你在艺术、审美、共情上有天赋，也让你在冲突里先退三步把话说圆，圆到最后常常是自己吞下。你的功课不是钝感，是学会让刀有鞘、让情绪有出口，别把锋利都收在肚子里。",
+        pro:"共情与审美极强，能读懂别人说不出的部分",
+        con:"内耗偏重，情绪来得快去得慢，容易替别人把账也记上",
+        quote:"知我者，谓我心忧；不知我者，谓我何求。",
+        src:"《诗经 · 王风 · 君子》"},
+  wzt:{name:"武则天", yi:"破局 · 把「不可能」翻成「凭什么不行」",
+        read:"你骨子里是破局者。你的人生关键词是「凭什么不行」：规则没写你能走多远，你就自己走给它看。你目标感极强，资源不足就想办法造，舆论反对就先把事做成再解释。你身上有一种安静的狠：不吵、不解释、不争口头，把结果摆出来。这份狠用在事上是优势，用在人身上容易显得冷——别人怕的不是你赢，是你从不给对手留台阶。你的功课是留三分暖意，让「被你需要」的人变成「愿意帮你」的人。",
+        pro:"目标驱动、破局能力强，敢做没人敢做的事",
+        con:"容易硬碰硬，赢了事却冷落了人",
+        quote:"政由己出，威自天随。",
+        src:"《旧唐书 · 则天皇后》"},
+  zgl:{name:"诸葛亮", yi:"持重 · 算无遗策也放不下",
+        read:"你骨子里是持重人。你做任何事前先把最坏情况排一遍，做完事还要复盘到细节。你让人放心，是因为你从来不说「应该没问题」，你说「我已经把三个坑都填了」。你的责任感是双刃：团队里你是压舱石，可压舱石一旦离开，船就开始晃。你的功课是学会放权——不是你不信任别人，是你不信任「别人也会像你一样较真」。偶尔允许事情「差一点点」，你会过得轻很多。",
+        pro:"严谨可靠，是团队里最稳的后方",
+        con:"事必躬亲、过度自责，休息常排在最后",
+        quote:"鞠躬尽瘁，死而后已。",
+        src:"诸葛亮 · 后出师表"},
+  cc:  {name:"曹操", yi:"实用 · 先手棋与真话",
+        read:"你骨子里是个实用主义者，而且是自带真话基因的那种。你判断事情快，判断人更快，且懒得装：好处直接给，话直接说，错了当面认，但只认一次。你信「先手」比「体面」重要，所以你会在别人还在讨论时已经把局摆好了。这份直接是你的武器，也是你的雷区——有人欣赏你的爽快，也有人被你一句话噎住后记很久。你的功课是给真话包一层「对方此刻接得住」的壳，别把锋利当免费。",
+        pro:"决策快、执行狠，擅长在混乱里抓主线",
+        con:"直话太直，容易在无意中伤人还不自知",
+        quote:"老骥伏枥，志在千里。",
+        src:"曹操 · 步出夏门"},
+  tyy:{name:"陶渊明", yi:"守拙 · 把「够了」活成原则",
+        read:"你骨子里是守拙人。你对「什么算够」有一套别人没有的标尺：钱够花、闲够睡、事不勉强，就算赢。你不擅长也不热衷于攀爬，你的能量花在把眼前的小日子打理得舒服上——一锅粥、一窗光、一本闲书，就是你的巅峰。你的功课是别把「够用」活成「将就」：有些该争的机会，你容易因为「差不多就好」错过；也有些该关上的门，你因为怕麻烦没关上。",
+        pro:"节奏稳定、内耗少，是「可持续型」人格",
+        con:"进取心偏弱，容易把舒适区当目的地",
+        quote:"采菊东篱下，悠然见南山。",
+        src:"陶渊明 · 饮酒"},
+  wyy:{name:"王阳明", yi:"知行 · 在事上磨自己",
+        read:"你骨子里是知行合一型的人。你不爱空谈「理论上应该怎样」，你信「事上磨」——答案不在书房里，在撞过墙的那个晚上。你学东西快，是因为你边做边验，错了马上改，不攒着。你身上有一种安静的自省力：不靠别人反馈，自己就能把「我哪没做好」找出来。你的功课是「省」字太狠，容易把自己磨薄：给别人留点时间，也给自己留点余地，不是所有事都值得用尽全力去证。",
+        pro:"自我校准能力强，边做边改、落地快",
+        con:"容易自我加压，把「该做到的」当成「必须做到」",
+        quote:"知行须事上磨，不磨则不精。",
+        src:"王阳明 · 答顾东桥书"},
+};
+
+var TIEBREAK = ["zgl","wyy","cc","wzt","ss","lqz","tyy","lb"]; // 并列时取数组靠前（更沉稳）
+
+/* ---------- 24 道题 ---------- */
+var QUESTIONS = [
+  {q:"周五晚上突然闲下来，你最可能：",o:[
+    {t:"约朋友出去喝一杯，现场点将",p:"lb"},
+    {t:"哪儿也不去，给自己做点吃的",p:"tyy"},
+    {t:"整理这周没做完的事列清单",p:"zgl"},
+    {t:"找个人聊聊最近卡在哪儿",p:"wyy"}]},
+  {q:"团队里出了个谁都搞不定的难题，你：",o:[
+    {t:"先把局看明白，谁先动谁负责",p:"cc"},
+    {t:"把最坏情况推演一遍再动手",p:"zgl"},
+    {t:"直接上，撞了再说，撞完再改",p:"wyy"},
+    {t:"开个会热闹一下，点子会自己冒",p:"ss"}]},
+  {q:"被人当众说了一句难听的话，你第一反应：",o:[
+    {t:"当面顶回去，说完就走",p:"cc"},
+    {t:"心里记一笔，脸上不动声色",p:"wzt"},
+    {t:"假装没听见，转身去喝水",p:"lqz"},
+    {t:"笑笑岔开话题，不让气氛僵",p:"ss"}]},
+  {q:"你更信哪种活法：",o:[
+    {t:"把想做的事做完，做完就停",p:"tyy"},
+    {t:"边做边学，做本身就是答案",p:"wyy"},
+    {t:"把每个环节做稳，再谈下一步",p:"zgl"},
+    {t:"先赢一场，赢完再想下一场",p:"wzt"}]},
+  {q:"看一部烧脑电影，你的体验是：",o:[
+    {t:"跟着情绪走，感动就哭不丢人",p:"lqz"},
+    {t:"全程在拆结构，边看边写笔记",p:"zgl"},
+    {t:"看完要找人聊，聊完才消化完",p:"cc"},
+    {t:"看完写段感想，发不发都行",p:"wyy"}]},
+  {q:"你更容易在什么时候做重大决定：",o:[
+    {t:"睡一觉，醒来直觉告诉你",p:"lb"},
+    {t:"把利弊列满一张纸之后",p:"zgl"},
+    {t:"身边人一致反对之后反而更想做",p:"wzt"},
+    {t:"做了一轮试错、数据出来之后",p:"wyy"}]},
+  {q:"朋友向你吐槽他的老板，你：",o:[
+    {t:"跟着吐槽，顺便帮他骂两句解气",p:"lb"},
+    {t:"先听完，再帮他把问题拆开",p:"cc"},
+    {t:"讲一段自己当年类似的事",p:"ss"},
+    {t:"问他：你真正想要的到底是什么",p:"wyy"}]},
+  {q:"你的书桌常态：",o:[
+    {t:"摊着几本书，笔筒歪着，很乱但找得到",p:"tyy"},
+    {t:"按色系分类，标签齐全",p:"zgl"},
+    {t:"桌面只留当前一件事，做完就清空",p:"cc"},
+    {t:"贴满便签，每张都还没划掉",p:"lqz"}]},
+  {q:"遇到不公平的制度，你倾向：",o:[
+    {t:"不动制度，先绕开它把事做成",p:"cc"},
+    {t:"把反对写进提案，按流程推",p:"zgl"},
+    {t:"攒够筹码再掀桌，平时不表态",p:"wzt"},
+    {t:"写篇长文讲清楚哪里不对",p:"lb"}]},
+  {q:"你旅行时最在意：",o:[
+    {t:"住得舒服，行程松一点",p:"tyy"},
+    {t:"把经典线路一次走完",p:"zgl"},
+    {t:"住进当地人开的馆子",p:"lb"},
+    {t:"把每个坑都踩明白再出发",p:"cc"}]},
+  {q:"深夜一个人时，你更容易：",o:[
+    {t:"复盘白天哪个决定做砸了",p:"wyy"},
+    {t:"听歌发呆，什么都不想",p:"tyy"},
+    {t:"写点什么，不发表也写",p:"lqz"},
+    {t:"盘算明天该争哪一步",p:"wzt"}]},
+  {q:"你夸人时更常说的是：",o:[
+    {t:"「你这件事做得比我还细」",p:"zgl"},
+    {t:"「你比我敢」",p:"lb"},
+    {t:"「你这份心我看见了」",p:"lqz"},
+    {t:"「你这步棋走对了」",p:"cc"}]},
+  {q:"工作里最让你受不了的是：",o:[
+    {t:"反复改一个已经对的方案",p:"wyy"},
+    {t:"开会两小时不落地",p:"cc"},
+    {t:"功劳被拿走，锅留下",p:"wzt"},
+    {t:"没人说破但都在演",p:"lb"}]},
+  {q:"你对待承诺的默认态度：",o:[
+    {t:"没把握就不应，应了就钉死",p:"zgl"},
+    {t:"先应着，边做边校准",p:"wyy"},
+    {t:"宁可少应，绝不欠账",p:"tyy"},
+    {t:"应了就干，干不成当面说",p:"cc"}]},
+  {q:"你更容易被哪种故事打动：",o:[
+    {t:"一个人把不可能做成",p:"wzt"},
+    {t:"两个人把一件小事做了一辈子",p:"tyy"},
+    {t:"一群人在绝境里没散",p:"zgl"},
+    {t:"一个人把真话说到没人敢说",p:"lb"}]},
+  {q:"你生气之后通常：",o:[
+    {t:"冷处理，气自己消化",p:"tyy"},
+    {t:"当场说清，说完翻篇",p:"cc"},
+    {t:"写出来再决定要不要说",p:"lqz"},
+    {t:"把事拆成三步，从第一步开始改",p:"wyy"}]},
+  {q:"你的钱观更接近：",o:[
+    {t:"够用就好，多出的拿去体验",p:"tyy"},
+    {t:"按目标存，按规则花",p:"zgl"},
+    {t:"为赢一场可以押一半",p:"cc"},
+    {t:"钱是弹药，什么时候放看战局",p:"wzt"}]},
+  {q:"你在人群里的位置通常是：",o:[
+    {t:"最晚走的那个",p:"ss"},
+    {t:"最先点火的那个",p:"lb"},
+    {t:"把事安排好的那个",p:"cc"},
+    {t:"把气氛兜住的那个",p:"wyy"}]},
+  {q:"别人说你「轴」，你：",o:[
+    {t:"不反驳，但该坚持还是坚持",p:"wzt"},
+    {t:"先问一句「轴在哪」",p:"wyy"},
+    {t:"笑一下，过两天这事就忘了",p:"ss"},
+    {t:"写篇「论轴」发出来",p:"lb"}]},
+  {q:"你选工作时最优先看：",o:[
+    {t:"事本身值不值得做",p:"wyy"},
+    {t:"节奏能不能持续",p:"tyy"},
+    {t:"能不能看见结果",p:"cc"},
+    {t:"能不能学新东西",p:"lb"}]},
+  {q:"你处理矛盾的习惯：",o:[
+    {t:"把各方诉求摊开，找重叠区",p:"cc"},
+    {t:"先处理情绪，再处理事",p:"ss"},
+    {t:"等双方冷静，再拉出来谈",p:"zgl"},
+    {t:"把最坏结果写下来，再决定值不值得",p:"wyy"}]},
+  {q:"你更愿意被记住为：",o:[
+    {t:"那个把事办成的人",p:"wzt"},
+    {t:"那个把话说透的人",p:"cc"},
+    {t:"那个把事做到底的人",p:"zgl"},
+    {t:"那个把日子过明白的人",p:"tyy"}]},
+  {q:"你读史时最容易被哪类细节抓住：",o:[
+    {t:"一个决定是怎么做出来的",p:"cc"},
+    {t:"一个人是怎么慢慢变的",p:"lqz"},
+    {t:"一场仗是怎么输的",p:"zgl"},
+    {t:"一个「不」是怎么说出口的",p:"wzt"}]},
+  {q:"如果只能留一句话给别人，你写：",o:[
+    {t:"别怕输，怕的是没下注",p:"wzt"},
+    {t:"先把自己磨好，事会跟上",p:"wyy"},
+    {t:"活着就要有点热乎气",p:"lb"},
+    {t:"慢慢来，不丢人",p:"tyy"}]}
+];
+
+var DIM_LABEL = {lb:"洒脱",ss:"旷达",lqz:"深婉",wzt:"破局",zgl:"持重",cc:"实用",tyy:"守拙",wyy:"知行"};
+
+/* ---------- 状态 ---------- */
+var answers = new Array(QUESTIONS.length).fill(null);
+var cur = 0;
+var unlocked = false;
+
+/* ---------- DOM ---------- */
+function $(id){return document.getElementById(id)}
+function show(id){
+  document.querySelectorAll(".screen").forEach(function(s){s.classList.remove("active")});
+  $(id).classList.add("active");
+  window.scrollTo(0,0);
+}
+
+/* ---------- 解锁 ---------- */
+function tryUnlock(){
+  var code = $("codeInput").value.trim().toUpperCase();
+  if(code === CONFIG.unlockCode){
+    unlocked = true;
+    cur = 0;
+    renderQuiz();
+    show("quiz");
+  }else{
+    $("codeErr").textContent = "授权码不正确，请核对购买说明";
+  }
+}
+$("unlockBtn").addEventListener("click", tryUnlock);
+$("codeInput").addEventListener("keydown", function(e){if(e.key==="Enter")tryUnlock();});
+
+/* ---------- 答题 ---------- */
+function renderQuiz(){
+  var Q = QUESTIONS[cur];
+  $("qCount").textContent = (cur+1)+" / "+QUESTIONS.length;
+  $("pbar").style.width = ((cur)/QUESTIONS.length*100)+"%";
+  $("qTag").textContent = "情景题 · 第 "+(cur+1)+" 道";
+  $("qText").textContent = Q.q;
+
+  var box = $("opts");
+  box.innerHTML = "";
+  Q.o.forEach(function(opt,i){
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "opt"+(answers[cur]===i?" sel":"");
+    b.innerHTML = '<span class="k">'+String.fromCharCode(65+i)+"</span>"+opt.t;
+    b.addEventListener("click", function(){select(i);});
+    box.appendChild(b);
+  });
+
+  $("prevBtn").style.visibility = cur===0?"hidden":"visible";
+  $("nextBtn").textContent = cur===QUESTIONS.length-1?"出结果":"下一题";
+}
+
+function select(i){
+  answers[cur] = i;
+  /* 更新选中态 */
+  var btns = document.querySelectorAll("#opts .opt");
+  btns.forEach(function(b,j){b.classList.toggle("sel", j===i)});
+  setTimeout(function(){
+    if(cur < QUESTIONS.length-1){cur++;renderQuiz();}
+    else finish();
+  }, 180);
+}
+
+$("prevBtn").addEventListener("click", function(){
+  if(cur>0){cur--;renderQuiz();}
+});
+$("nextBtn").addEventListener("click", function(){
+  if(answers[cur]===null){return;}
+  if(cur < QUESTIONS.length-1){cur++;renderQuiz();}
+  else finish();
+});
+$("backBtn").addEventListener("click", function(){
+  if(cur>0){cur--;renderQuiz();}
+});
+
+/* ---------- 计分 ---------- */
+function scoreAll(){
+  var s = {lb:0,ss:0,lqz:0,wzt:0,zgl:0,cc:0,tyy:0,wyy:0};
+  answers.forEach(function(a,qi){
+    if(a===null)return;
+    var p = QUESTIONS[qi].o[a].p;
+    s[p]++;
+  });
+  return s;
+}
+function pickWinner(s){
+  var max = 0, winner = TIEBREAK[0];
+  TIEBREAK.forEach(function(k){ if(s[k]>max){max=s[k];winner=k;} });
+  return winner;
+}
+
+function finish(){
+  var s = scoreAll();
+  var w = pickWinner(s);
+  var P = PERSONAS[w];
+
+  $("resYi").textContent = P.name;
+  document.querySelector(".res-head .name").textContent = P.yi;
+  $("resRead").textContent = P.read;
+  $("resPro").textContent = "优势："+P.pro;
+  $("resCon").textContent = "短板："+P.con;
+  $("resQuote").textContent = "「"+P.quote+"」";
+  $("resQuoteSrc").textContent = P.src;
+
+  /* 八维条形 */
+  var list = $("dimList");
+  list.innerHTML = "";
+  var keys = ["lb","ss","lqz","wzt","zgl","cc","tyy","wyy"];
+  var total = keys.reduce(function(a,k){return a+s[k]},0)||1;
+  keys.forEach(function(k){
+    var pct = Math.round(s[k]/total*100);
+    var row = document.createElement("div");
+    row.className = "dim-row";
+    row.innerHTML = '<span class="lab">'+DIM_LABEL[k]+'</span>'+
+      '<span class="bar"><i style="width:0"></i></span>'+
+      '<span class="pct">'+pct+'%</span>';
+    list.appendChild(row);
+    requestAnimationFrame(function(){
+      row.querySelector(".bar i").style.width = pct+"%";
+    });
+  });
+
+  drawShare(w, P, s);
+  show("result");
+}
+
+/* ---------- 分享卡 canvas ---------- */
+function drawShare(w, P, s){
+  var cv = $("shareCanvas");
+  var ctx = cv.getContext("2d");
+  var W = cv.width, H = cv.height;
+
+  /* 米色底 */
+  ctx.fillStyle = "#f5f1e8";
+  ctx.fillRect(0,0,W,H);
+
+  /* 顶部装饰：水墨晕 */
+  ctx.save();
+  ctx.globalAlpha = 0.06;
+  ctx.fillStyle = "#3f5d4e";
+  ctx.beginPath();
+  ctx.arc(W*0.8, 60, 120, 0, Math.PI*2);
+  ctx.fill();
+  ctx.globalAlpha = 0.05;
+  ctx.beginPath();
+  ctx.arc(W*0.15, H-80, 100, 0, Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+
+  /* 边框 */
+  ctx.strokeStyle = "#d9d2c0";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(14,14,W-28,H-28);
+
+  /* 顶部标题 */
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#3f5d4e";
+  ctx.font = "bold 34px 'STKaiti','KaiTi',serif";
+  ctx.fillText("历史人物原型测试", W/2, 78);
+
+  ctx.fillStyle = "#a8834b";
+  ctx.font = "18px 'STKaiti','KaiTi',serif";
+  ctx.fillText("二十四问 · 八种原型", W/2, 110);
+
+  /* 分隔线 */
+  ctx.strokeStyle = "#d9d2c0";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(100, 140);
+  ctx.lineTo(W-100, 140);
+  ctx.stroke();
+
+  /* 大字判语 */
+  ctx.fillStyle = "#3f5d4e";
+  ctx.font = "bold 56px 'STKaiti','KaiTi',serif";
+  ctx.fillText("你骨子里最像", W/2, 210);
+
+  ctx.fillStyle = "#a34f42";
+  ctx.font = "bold 80px 'STKaiti','KaiTi',serif";
+  ctx.fillText(P.name, W/2, 300);
+
+  ctx.fillStyle = "#6b7670";
+  ctx.font = "22px 'PingFang SC','Microsoft YaHei',sans-serif";
+  ctx.fillText(P.yi, W/2, 340);
+
+  /* 原句 */
+  ctx.fillStyle = "#2f3a36";
+  ctx.font = "20px 'STKaiti','KaiTi',serif";
+  ctx.fillText("「"+P.quote+"」", W/2, 420);
+  ctx.fillStyle = "#9aa59d";
+  ctx.font = "14px 'PingFang SC',sans-serif";
+  ctx.fillText(P.src, W/2, 450);
+
+  /* 八维条 */
+  var keys = ["lb","ss","lqz","wzt","zgl","cc","tyy","wyy"];
+  var total = keys.reduce(function(a,k){return a+s[k]},0)||1;
+  var y0 = 510, rh = 30;
+  ctx.textAlign = "left";
+  keys.forEach(function(k,i){
+    var y = y0 + i*rh;
+    var pct = Math.round(s[k]/total*100);
+    ctx.fillStyle = "#6b7670";
+    ctx.font = "14px 'PingFang SC',sans-serif";
+    ctx.fillText(DIM_LABEL[k], 60, y+12);
+    /* bar bg */
+    ctx.fillStyle = "#efe9dc";
+    roundRect(ctx, 130, y, 340, 14, 7);
+    ctx.fill();
+    /* bar */
+    ctx.fillStyle = k===w ? "#3f5d4e" : "#a8834b";
+    roundRect(ctx, 130, y, Math.max(8,340*pct/100), 14, 7);
+    ctx.fill();
+    /* pct */
+    ctx.fillStyle = "#9aa59d";
+    ctx.textAlign = "right";
+    ctx.fillText(pct+"%", 560, y+12);
+    ctx.textAlign = "left";
+  });
+
+  /* 底部 */
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#9aa59d";
+  ctx.font = "13px 'PingFang SC',sans-serif";
+  ctx.fillText("趣味解读 · 不构成专业心理评估", W/2, H-80);
+  ctx.fillText("长按保存 · 转发给朋友也来测一测", W/2, H-56);
+
+  /* 印章 */
+  ctx.fillStyle = "#b0413a";
+  roundRect(ctx, W-76, H-76, 48, 48, 4);
+  ctx.fill();
+  ctx.fillStyle = "#f6f2e8";
+  ctx.font = "bold 20px 'STKaiti','KaiTi',serif";
+  ctx.textAlign = "center";
+  ctx.fillText("史", W-52, H-44);
+}
+
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+
+/* ---------- 重测 / 返回首页 ---------- */
+$("redoBtn").addEventListener("click", function(){
+  answers = new Array(QUESTIONS.length).fill(null);
+  cur = 0;
+  renderQuiz();
+  show("quiz");
+});
+$("unlockBackBtn").addEventListener("click", function(){
+  answers = new Array(QUESTIONS.length).fill(null);
+  cur = 0;
+  show("unlock");
+});
+</script>
+</body>
+</html>
