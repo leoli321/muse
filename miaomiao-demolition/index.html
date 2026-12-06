@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>喵喵拆迁队</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#1b1233;touch-action:none;user-select:none;-webkit-user-select:none}
+body{font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#fff}
+#wrap{position:fixed;inset:0;display:flex;justify-content:center;background:#1b1233}
+#stage{position:relative;height:100%;max-width:720px;width:100%;overflow:hidden;background:linear-gradient(#241650,#1b1233 60%)}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* ---------- 通用 ---------- */
+.screen{position:absolute;inset:0;display:none;z-index:20}
+.screen.on{display:flex}
+.btn{border:none;cursor:pointer;font-family:inherit;color:#fff;border-radius:14px;font-weight:700}
+.btn.big{width:100%;padding:16px 0;font-size:20px;background:linear-gradient(180deg,#ffd66e,#ff9d2e);box-shadow:0 4px 0 #b5651a,0 8px 18px rgba(0,0,0,.35)}
+.btn.big:active{transform:translateY(3px);box-shadow:0 1px 0 #b5651a}
+.btn.ghost{background:rgba(255,255,255,.14);padding:10px 18px;font-size:15px}
+.btn.ghost:active{background:rgba(255,255,255,.28)}
+/* ---------- 首页 ---------- */
+#ui-home{flex-direction:column;align-items:center;justify-content:center;gap:20px;background:radial-gradient(ellipse at 50% 30%,rgba(120,80,255,.35),transparent 70%)}
+.logo-cat{font-size:64px;filter:drop-shadow(0 6px 12px rgba(0,0,0,.5));animation:catbob 2.4s ease-in-out infinite}
+@keyframes catbob{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-10px) rotate(4deg)}}
+#ui-home h1{font-size:34px;letter-spacing:4px;text-shadow:0 4px 0 rgba(0,0,0,.4)}
+#ui-home .sub{font-size:13px;opacity:.75}
+.home-col{display:flex;flex-direction:column;gap:12px;width:78%}
+.coin-pill{font-size:16px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:9px 20px;align-self:center}
+.coin-pill b{color:#ffd66e}
+/* ---------- 关卡选择 ---------- */
+#ui-select{flex-direction:column;background:rgba(20,12,44,.96)}
+.sel-head{display:flex;align-items:center;gap:10px;padding:14px 16px}
+.sel-head .back{font-size:22px;background:rgba(255,255,255,.14);width:42px;height:42px;border-radius:50%;color:#fff;border:none;cursor:pointer}
+.sel-head h2{font-size:20px;flex:1}
+.sel-grid{flex:1;overflow-y:auto;padding:8px 16px 20px;display:grid;grid-template-columns:repeat(2,1fr);gap:14px;align-content:start}
+.lv-card{position:relative;border-radius:18px;padding:14px 12px 12px;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.15);cursor:pointer;text-align:center;transition:transform .1s}
+.lv-card:active{transform:scale(.96)}
+.lv-card.locked{opacity:.45;filter:grayscale(.8)}
+.lv-card .em{font-size:38px}
+.lv-card .nm{font-size:14px;font-weight:700;margin-top:4px}
+.lv-card .st{font-size:11px;margin-top:4px;color:#ffd66e;min-height:14px}
+.lv-card .lock{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:34px;background:rgba(0,0,0,.35);border-radius:14px}
+.lv-card.cleared{border-color:#57d98a}
+.sel-daily{position:absolute;right:14px;top:14px;width:56px;height:56px;font-size:30px;background:linear-gradient(180deg,#ff8fb3,#e0447a);border-radius:14px;border:none;cursor:pointer;box-shadow:0 4px 0 #8c2450}
+.sel-daily.done{background:rgba(255,255,255,.1);box-shadow:none;filter:grayscale(.6)}
+.sel-daily .tag{position:absolute;font-size:10px;background:#222;color:#fff;border-radius:6px;padding:1px 4px;top:2px;right:2px}
+.sel-cols{display:flex;gap:8px;padding:0 16px 10px}
+.sel-cols .btn{flex:1;font-size:14px;padding:10px 0;background:rgba(255,255,255,.12);border-radius:12px}
+/* ---------- 图鉴 ---------- */
+#ui-collect{flex-direction:column;background:rgba(20,12,44,.98)}
+.col-head{display:flex;align-items:center;gap:10px;padding:14px 16px}
+.col-head h2{flex:1;font-size:20px}
+.col-grid{flex:1;overflow-y:auto;padding:6px 16px 20px;display:grid;grid-template-columns:repeat(2,1fr);gap:14px;align-content:start}
+.col-card{border-radius:18px;background:rgba(255,255,255,.08);padding:16px 10px;text-align:center}
+.col-card .em{font-size:40px;filter:grayscale(1) brightness(.5)}
+.col-card.ok .em{filter:none}
+.col-card .nm{font-size:14px;font-weight:700;margin-top:6px}
+.col-card .sub{font-size:11px;opacity:.65;margin-top:2px}
+/* ---------- 游戏 HUD ---------- */
+#ui-game{background:transparent}
+#hud-top{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:8px;padding:10px 12px;z-index:5;pointer-events:none}
+#hud-top .btn{pointer-events:auto}
+#hud-lv{flex:1;text-align:center;font-size:16px;font-weight:700;text-shadow:0 2px 4px rgba(0,0,0,.5)}
+#hud-cnt{font-size:12px;background:rgba(0,0,0,.35);border-radius:999px;padding:5px 12px;color:#ffd66e}
+#hud-ad{position:absolute;right:0;top:0;font-size:22px;width:44px;height:44px;border-radius:14px;background:rgba(0,0,0,.35)}
+/* 槽位 */
+#slots{position:absolute;left:50%;transform:translateX(-50%);bottom:118px;display:flex;gap:10px;z-index:5}
+.slot{width:46px;height:46px;border-radius:14px;background:rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;font-size:24px;position:relative;overflow:visible}
+.slot.busy .dot{position:absolute;width:10px;height:10px;border-radius:50%;top:-5px;right:-5px;background:#ffd66e;animation:blink .6s infinite alternate}
+.slot.stuck .dot{background:#ff5470;animation:blink .3s infinite alternate}
+@keyframes blink{from{opacity:1}to{opacity:.25}}
+.slot.extra{border-color:#ffd66e;box-shadow:0 0 10px rgba(255,214,110,.6)}
+/* 颜色托盘 */
+#tray{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:12px;padding:12px 8px 16px;z-index:5;background:linear-gradient(transparent,rgba(0,0,0,.45) 40%)}
+.chip{width:58px;height:58px;border-radius:50%;cursor:pointer;position:relative;border:4px solid rgba(255,255,255,.85);box-shadow:0 4px 10px rgba(0,0,0,.4);transition:transform .12s}
+.chip:active{transform:scale(.9)}
+.chip.dead{filter:grayscale(.9) brightness(.55);transform:scale(.85)}
+.chip .n{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;background:rgba(0,0,0,.6);border-radius:999px;padding:1px 7px;color:#fff}
+.chip .n i{font-style:normal;color:#ffd66e}
+#hint{position:absolute;bottom:80px;left:0;right:0;text-align:center;font-size:12px;opacity:.7;z-index:4;pointer-events:none}
+/* 死局横幅 */
+#deadbar{position:absolute;top:64px;left:50%;transform:translateX(-50%);z-index:6;background:linear-gradient(180deg,#ff8f6e,#e0447a);padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;box-shadow:0 4px 14px rgba(224,68,122,.5);white-space:nowrap}
+#deadbar button{margin-left:10px;background:#fff;color:#e0447a;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700;border:none;cursor:pointer}
+/* ---------- 结算 ---------- */
+#ui-result{align-items:center;justify-content:center;background:rgba(10,5,30,.88)}
+.res-panel{width:82%;max-width:400px;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.2);border-radius:24px;padding:26px 22px;text-align:center}
+.res-panel h2{font-size:26px;margin-bottom:8px}
+.res-stars{font-size:34px;letter-spacing:8px;margin:10px 0}
+.res-stars .s{opacity:.2}
+.res-stars .s.on{opacity:1;text-shadow:0 0 14px #ffd66e}
+.res-rows{display:flex;flex-direction:column;gap:6px;margin:14px 0;font-size:14px}
+.res-rows div{display:flex;justify-content:space-between;background:rgba(0,0,0,.3);border-radius:10px;padding:8px 14px}
+.res-rows b{color:#ffd66e}
+.res-btns{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+.res-ad{background:linear-gradient(180deg,#8f6bff,#5a2ee8);padding:12px 0;font-size:15px;border-radius:12px}
+/* ---------- 广告浮层 ---------- */
+#admask{position:absolute;inset:0;background:rgba(5,3,18,.92);z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+#admask.on{display:flex}
+/* 轻提示 */
+#toast{position:absolute;bottom:140px;left:50%;transform:translateX(-50%);z-index:50;background:rgba(0,0,0,.75);border:1px solid rgba(255,255,255,.25);padding:9px 18px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+#toast.on{opacity:1}
+.ad-box{width:74%;max-width:340px;background:linear-gradient(180deg,#2a1f5c,#171034);border:2px solid #5a48b8;border-radius:20px;padding:22px;text-align:center}
+.ad-box .ad-em{font-size:54px;animation:catbob 1.2s ease-in-out infinite}
+.ad-box .ad-t{font-size:18px;font-weight:700;margin-top:10px}
+.ad-box .ad-sub{font-size:12px;opacity:.7;margin-top:6px}
+#ad-timer{font-size:14px;color:#9fe8ff;min-height:20px}
+#skipbtn{background:rgba(255,255,255,.12);padding:9px 26px;font-size:14px;border-radius:999px}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+<canvas id="cv"></canvas>
+
+<!-- 首页 -->
+<div class="screen on" id="ui-home">
+  <div class="logo-cat">🐱</div>
+  <h1>喵喵拆迁队</h1>
+  <div class="sub">点颜色 → 三只小猫把方块搬光！</div>
+  <div class="home-col">
+    <button class="btn big" id="b-play">▶ 开始拆画</button>
+    <button class="btn ghost" id="b-collect">📖 模型图鉴</button>
+  </div>
+  <div class="coin-pill">💰 金币 <b id="home-coins">0</b></div>
+</div>
+
+<!-- 关卡选择 -->
+<div class="screen" id="ui-select">
+  <div class="sel-head">
+    <button class="back" id="b-sel-back">←</button>
+    <h2>选择关卡</h2>
+    <button class="sel-daily" id="b-daily">📅<span class="tag" id="daily-tag">签</span></button>
+  </div>
+  <div class="sel-cols">
+    <button class="btn" id="b-sel-collect">📖 图鉴</button>
+    <button class="btn" id="b-sel-reset">🗑 清存档</button>
+    <button class="btn" id="b-sel-tutorial">❓ 怎么玩</button>
+  </div>
+  <div class="sel-grid" id="sel-grid"></div>
+  <div style="height:16px"></div>
+</div>
+
+<!-- 图鉴 -->
+<div class="screen" id="ui-collect">
+  <div class="col-head">
+    <button class="back" id="b-col-back">←</button>
+    <h2>模型图鉴</h2>
+    <div class="coin-pill" style="font-size:13px;padding:5px 12px">💰 <b id="col-coins">0</b></div>
+  </div>
+  <div class="col-grid" id="col-grid"></div>
+</div>
+
+<!-- 游戏 HUD -->
+<div class="screen" id="ui-game">
+  <div id="hud-top">
+    <button class="btn ghost" id="b-gm-back" style="padding:8px 12px">✕</button>
+    <div id="hud-lv">第 1 关</div>
+    <div id="hud-cnt">120</div>
+    <button class="btn ghost" id="hud-ad" title="广告">📺</button>
+  </div>
+  <div id="slots"></div>
+  <div id="tray"></div>
+  <div id="hint">点下方色块，派猫队搬方块 · 拖动画面可转视角</div>
+  <div id="lv-tip" style="position:absolute;bottom:176px;left:0;right:0;text-align:center;font-size:12px;color:#9fe8ff;opacity:.85;z-index:4;pointer-events:none"></div>
+  <div id="deadbar" style="display:none">5 个槽全卡死！<button id="b-dead-ad">📺 看广告求援</button></div>
+</div>
+
+<!-- 结算 -->
+<div class="screen" id="ui-result">
+  <div class="res-panel">
+    <h2 id="res-title">过关啦！</h2>
+    <div class="res-stars" id="res-stars"></div>
+    <div class="res-rows">
+      <div><span>本关金币</span><b id="res-coin">0</b></div>
+      <div><span>累计金币</span><b id="res-all">0</b></div>
+      <div><span>用时</span><b id="res-time">0s</b></div>
+    </div>
+    <div class="res-btns">
+      <button class="btn res-ad" id="b-res-ad">📺 看广告 → 金币双倍</button>
+      <button class="btn big" id="b-res-next">下一关 ▶</button>
+      <button class="btn ghost" id="b-res-home">回首页</button>
+    </div>
+  </div>
+</div>
+
+<!-- 广告浮层 -->
+<div id="admask">
+  <div class="ad-box">
+    <div class="ad-em">📺</div>
+    <div class="ad-t" id="ad-title">激励广告播放中…</div>
+    <div class="ad-sub">（模拟广告 · 接平台 SDK 时只改 AdAdapter）</div>
+  </div>
+  <div id="ad-timer"></div>
+  <button class="btn ghost" id="skipbtn">跳过（无奖励）</button>
+</div>
+
+<!-- 轻提示 -->
+<div id="toast"></div>
+
+</div></div>
+<script src="three.min.js"></script>
+<script>
+"use strict";
+/* ================= AdAdapter（广告统一入口；接微信/平台 SDK 只改这里） ================= */
+const AdAdapter = {
+  _busy:false,
+  showRewarded(title, cb){
+    if(this._busy || !cb) return;
+    this._busy = true;
+    adTitle.textContent = title || "激励广告播放中…";
+    adMask.classList.add("on");
+    let left = 3;
+    adTimer.textContent = "奖励将在 " + left + " 秒后发放…";
+    const iv = setInterval(()=>{
+      left--;
+      if(left <= 0){
+        clearInterval(iv); this._iv = null;
+        this._busy = false;
+        adMask.classList.remove("on");
+        cb(true);
+      } else {
+        adTimer.textContent = "奖励将在 " + left + " 秒后发放…";
+      }
+    },1000);
+    this._iv = iv;
+  }
+};
+
+
+/* ================= 工具 ================= */
+function fmtTime(s){s=Math.round(s);return s<60? s+"s" : Math.floor(s/60)+"分"+(s%60)+"秒";}
+var _toastTmr=null;
+function toast(msg,ms){
+  const t=$("toast"); t.textContent=msg; t.classList.add("on");
+  clearTimeout(_toastTmr); _toastTmr=setTimeout(()=>t.classList.remove("on"), ms||1800);
+}
+
+/* ================= 存档 ================= */
+var SAVE_KEY = "catvox_save_v1";
+function loadSave(){
+  try{ return JSON.parse(localStorage.getItem(SAVE_KEY)) || seed(); }catch(e){ return seed(); }
+}
+function seed(){ return { coins:0, clear:[], daily:{}, dailyStreak:0 }; }
+var save = loadSave();
+function persist(){ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }
+function lastDaily(){
+  const t = new Date(); t.setHours(0,0,0,0);
+  return t.getTime()/86400000;
+}
+
+/* ================= 关卡数据：每层一行字符串，字符=颜色，'.'=空 ================= */
+/* 颜色表（全局，hex 即圆角块材质色） */
+var PAL = {
+  P:"#ff9db0", S:"#7ee3f0", G:"#8fd964", R:"#ff8a4c", B:"#6a8cff",
+  W:"#f4f1e8", Y:"#ffd94d", O:"#8a5a3b", T:"#e2b6ff", D:"#ff5470",
+  N:"#f6c6ff", E:"#4a3524", K:"#3a3f5c"
+};
+var CN = { P:"粉", S:"天蓝", G:"草绿", R:"橙红", B:"蓝", W:"米白", Y:"黄", O:"棕", T:"紫", D:"玫红", N:"浅紫", E:"深棕", K:"藏青" };
+function makeLevel(name,em,tip,rows,colors){
+  rows = rows.map(r=>r.trim().padEnd(Math.max(...rows.map(x=>x.trim().length)),"."));
+  return { name,em,tip,rows,colors,blocks:rows.join("").length };
+}
+var LEVELS = [
+makeLevel("小猫","🐱","外层先搬，别贪色",
+[
+".....PP..",
+"...RRPPRR",
+"..RRWWPSS",
+"..RWWPPSS",
+"...PPPPP.",
+"...PPPPP.",
+"....SSS..",
+"....SSS..",
+"....WW....",
+"....WW...."
+],["P","S","R","W"]),
+makeLevel("火箭","🚀","点火色藏在外层",
+[
+".....PP.....",
+"....PPPP....",
+"....PPPP....",
+"..RRRRRRRR..",
+"..RRWWWWRR..",
+"..RRWWWWRR..",
+"..RRWWWWRR..",
+"...WWWWWW...",
+"...WWWBBWW..",
+"...WWBBBWW..",
+"..RRRRRRRR..",
+"..RYYYYYYR..",
+"..RRRRRRRR.."
+],["P","W","R","B","Y"]),
+makeLevel("蛋糕","🍰","奶油在顶，糖霜包芯",
+[
+"..DDDDDD..",
+".WDDDDDDW.",
+".YYWWWWYY.",
+".YYYYYYYY.",
+"..GGGGGG..",
+"..GGGGGG..",
+".BBBBBBBB.",
+".BWWWWWWB.",
+".BBBBBBBB.",
+".OOOOOOOO."
+],["D","W","Y","G","B","O"]),
+makeLevel("蘑菇屋","🍄","斑点色在外壳，先搬斑点",
+[
+"...KKKKKK...",
+"..KKKKKKKK..",
+".KKKKKKKKKK.",
+".KWWKWWKWWK.",
+".KWWKWWKWWK.",
+"..KKKKKKKK..",
+"..KTTTTTTK..",
+"..KTTTTTTK..",
+"..TTNNNNTT..",
+"..TTNNNNTT..",
+".OOOOOOOOOO.",
+".OYYOOOOYYO."
+],["K","W","T","N","O","Y"]),
+makeLevel("西瓜","🍉","顺序陷阱①：先点绿皮，再点籽",
+[
+"...GGGGGG...",
+"..GGGGGGGG..",
+".GGGGGGGGGG.",
+".GGRRRRRRGG.",
+".GGRRRRRRGG.",
+".GRRDYYRRDG.",
+".GRRDYYRRDG.",
+".GGRRRRRRGG.",
+".GGGGGGGGGG.",
+"..GGGGGGGG..",
+"...GGGGGG..."
+],["G","R","D","Y"]),
+makeLevel("城堡","🏰","顺序陷阱②：塔身黄包藏青垛口",
+[
+"..YYKYYKYYKYY..",
+"..YYKYYKYYKYY..",
+".YYYYYYYYYYYY..",
+".YKYYYYYYYYKY..",
+".YKYYYYYYYYKY..",
+".YKYYBBYYKYKY..",
+".YKYYYYYYYYKY..",
+".YYYYYYYYYYYY..",
+"..YYYYYYYYYY...",
+"..YOOOOOOOY....",
+"..YOOOOOOOY....",
+"..YYYYYYYYYY..."
+],["Y","K","B","O"]),
+makeLevel("雪人","⛄","围巾藏在扣子外面",
+[
+"....WWW....",
+"...WWWWWW..",
+"..WWWWWWWW.",
+".R.WWBBWW..",
+".RRWWWWWW..",
+".RRRWWWWWW.",
+"..RRWWWWWW.",
+"...WWWWWW..",
+"..GGGGGGG..",
+".GGGGGGGGG.",
+"GGGGGGGGGGG"
+],["W","R","B","G"]),
+makeLevel("小熊猫","🦝","最难一关：眼圈包住脸",
+[
+"..KK...KK..",
+".KKKKKKKKK.",
+".KWWKKKKWW.",
+".KWWKKKKWW.",
+".KKKYYKKKK.",
+"..KKKKKK...",
+".KKKKKKKKK.",
+".KWWKKKKWW.",
+".KWWKKKKWW.",
+"..KKKKKK...",
+".KKKKKKKKK.",
+".KWWWKKWWW."
+],["K","W","Y"])
+];
+LEVELS.forEach((lv,i)=>{ lv.id = i+1; });
+function $(id){return document.getElementById(id);}
+var adMask=$("admask"),adTitle=$("ad-title"),adTimer=$("ad-timer"),skipBtn=$("skipbtn");
+skipBtn.addEventListener("click", function(){
+  if(AdAdapter._busy){ AdAdapter._busy=false; if(AdAdapter._iv){clearInterval(AdAdapter._iv);AdAdapter._iv=null;} adMask.classList.remove("on"); }
+});
+</script>
+
+<script>
+/* ================= Three.js 场景 ================= */
+var stage = $("stage"), cv = $("cv");
+var W = stage.clientWidth, H = stage.clientHeight;
+var renderer = new THREE.WebGLRenderer({canvas:cv, antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+var scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x241650, 26, 60);
+var camera = new THREE.PerspectiveCamera(45, W/H, 0.1, 100);
+
+/* 相机轨道（角度受限） */
+var orbit = { az:0.7, pol:1.05, r:17, t:new THREE.Vector3(0,3,0),
+  azMin:-1.35, azMax:1.35, polMin:0.35, polMax:1.45, rMin:10, rMax:30 };
+function applyCam(){
+  const sp = Math.sin(orbit.pol), cp = Math.cos(orbit.pol);
+  camera.position.set(
+    orbit.t.x + orbit.r*sp*Math.sin(orbit.az),
+    orbit.t.y + orbit.r*cp,
+    orbit.t.z + orbit.r*sp*Math.cos(orbit.az));
+  camera.lookAt(orbit.t);
+}
+/* 拖动旋转（鼠标+触摸） */
+var dragging=false, lastX=0, lastY=0, moved=0;
+function pd(x,y){ dragging=true; lastX=x; lastY=y; moved=0; }
+function md(x,y){
+  if(!dragging) return;
+  const dx=x-lastX, dy=y-lastY; lastX=x; lastY=y; moved+=Math.abs(dx)+Math.abs(dy);
+  orbit.az = Math.min(orbit.azMax, Math.max(orbit.azMin, orbit.az - dx*0.006));
+  orbit.pol = Math.min(orbit.polMax, Math.max(orbit.polMin, orbit.pol + dy*0.006));
+}
+cv.addEventListener("pointerdown",e=>{ pd(e.clientX,e.clientY); });
+addEventListener("pointermove",e=>{ md(e.clientX,e.clientY); });
+addEventListener("pointerup",()=>{ dragging=false; });
+
+function resize(){
+  W = stage.clientWidth; H = stage.clientHeight;
+  renderer.setSize(W,H,false);
+  camera.aspect = W/H; camera.updateProjectionMatrix();
+  if(game) fitModel();
+}
+addEventListener("resize",resize);
+
+/* 灯光 */
+scene.add(new THREE.HemisphereLight(0xcfd6ff, 0x2a1f4a, 1.15));
+var sun = new THREE.DirectionalLight(0xfff2d8, 1.6); sun.position.set(6,10,8); scene.add(sun);
+var rim = new THREE.DirectionalLight(0x8f6bff, 0.7); rim.position.set(-8,6,-6); scene.add(rim);
+
+/* 台座 */
+var pedestal = new THREE.Group();
+{
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(5.6,6.4,1.2,40),
+    new THREE.MeshStandardMaterial({color:0x4a3f7c, roughness:.9}));
+  base.position.y = -0.6;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(5.0,0.25,12,48),
+    new THREE.MeshStandardMaterial({color:0x8f6bff, roughness:.4, metalness:.3}));
+  ring.rotation.x = Math.PI/2; ring.position.y = 0.05;
+  pedestal.add(base, ring);
+}
+scene.add(pedestal);
+
+/* 方块池 */
+var blockGeo = new THREE.BoxGeometry(0.94,0.94,0.94);
+var blockMats = {};
+for(const c in PAL){
+  blockMats[c] = new THREE.MeshStandardMaterial({
+    color:PAL[c], roughness:.55, metalness:.05,
+    emissive:new THREE.Color(PAL[c]).multiplyScalar(0.18)
+  });
+}
+function addBlockMesh(mesh){ scene.add(mesh); }
+function removeBlockMesh(mesh){
+  if(mesh){ scene.remove(mesh); }
+}
+
+/* ================= 游戏状态 ================= */
+var game = null;   // { lv, grid:Map key->char, meshes, teams, slots, start, done, stuckExtra }
+function keyOf(x,y,z){ return x+","+y+","+z; }
+var NBS = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+function isExposed(k, grid){
+  const p = k.split(",");
+  return NBS.some(d=> !grid.has(p[0]+","+(+p[1]+d[1])+","+(+p[2]+d[2]) ));
+}
+function colorStats(grid, ch){
+  let total=0, reachable=0;
+  grid.forEach((v,k)=>{
+    if(v!==ch) return;
+    total++;
+    if(isExposed(k,grid)) reachable++;
+  });
+  return {total, reachable};
+}
+function fitModel(){
+  // 根据模型包围盒调相机
+  const lv = game.lv;
+  const rows = lv.rows, cols = rows[0].length;
+  const depth = rows.length;
+  const spanX = cols, spanZ = depth, spanY = depth;
+  const m = Math.max(spanX, spanZ) * 0.72 + spanY*0.35;
+  orbit.r = Math.min(orbit.rMax, Math.max(orbit.rMin, m + 6.5));
+  orbit.t.set(0, spanY*0.5 - 0.5, 0);
+}
+</script>
+
+<script>
+/* ================= 小猫工人（方块猫造型 + 跑动/顶块动画） ================= */
+function buildCat(tint){
+  const g = new THREE.Group();
+  const mat = (c)=> new THREE.MeshStandardMaterial({color:c, roughness:.6});
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.9,0.8,1.15), mat(tint));
+  body.position.y = 0.55; g.add(body);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.72,0.66,0.7), mat(tint));
+  head.position.set(0,1.25,0.45); g.add(head);
+  const earGeo = new THREE.BoxGeometry(0.18,0.3,0.14);
+  const e1 = new THREE.Mesh(earGeo, mat(tint)); e1.position.set(-0.24,1.66,0.45);
+  const e2 = new THREE.Mesh(earGeo, mat(tint)); e2.position.set(0.24,1.66,0.45);
+  g.add(e1,e2);
+  const eyeM = mat(0x222233);
+  const ey1 = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.12,0.06), eyeM); ey1.position.set(-0.16,1.3,0.81);
+  const ey2 = ey1.clone(); ey2.position.x = 0.16;
+  g.add(ey1,ey2);
+  const legM = mat(0xffffff);
+  const legs = [];
+  [[-0.28,0.38],[0.28,0.38],[-0.28,-0.38],[0.28,-0.38]].forEach(p=>{
+    const L = new THREE.Mesh(new THREE.BoxGeometry(0.22,0.5,0.22), legM);
+    L.position.set(p[0],0.28,p[1]); g.add(L); legs.push(L);
+  });
+  g.userData = {legs};
+  return g;
+}
+function makeTeam(colorChar, slotIdx){
+  const tint = new THREE.Color(PAL[colorChar]).clone().lerp(new THREE.Color(0xffffff), 0.25).getHex();
+  const cats = [];
+  for(let i=0;i<3;i++){
+    const c = buildCat(tint);
+    c.position.set(0, 0.02, 7.5);
+    c.rotation.y = Math.PI; // 朝画面内
+    c.scale.setScalar(0.8);
+    c.userData.slotX = (i-1)*1.1;
+    addBlockMesh(c);
+    cats.push(c);
+  }
+  return {
+    ch:colorChar, cats,
+    state:"run", // run(跑向方块) | carry(顶块回) | done
+    targetKey:null, carryMesh:null, carryExit:false, phase:0,
+    slot:slotIdx
+  };
+}
+/* 取该队下一块可达方块 */
+function nextBlockFor(team){
+  let best=null, bd=1e9;
+  game.grid.forEach((v,k)=>{
+    if(v!==team.ch) return;
+    if(!isExposed(k,game.grid)) return;
+    const p = k.split(",").map(Number);
+    const d = Math.hypot(p[0]-team.cats[0].position.x, p[2]-team.cats[0].position.z);
+    if(d<bd){ bd=d; best=k; }
+  });
+  return best;
+}
+var TMP = new THREE.Vector3();
+function teamTargetPos(team){
+  if(team.state==="done")
+    return TMP.set(team.cats[0].userData.slotX, 0.02, 9.5);
+  const k = team.targetKey;
+  if(!k)
+    return TMP.set(team.cats[0].userData.slotX, 0.02, 9.5);
+  const p = k.split(",").map(Number);
+  // 目标：方块正前方一格的地面
+  const fwd = new THREE.Vector3(0,-0.5,-1).normalize();
+  const dir = p[0]===0 && p[2]===0 ? new THREE.Vector3(0,0,-1) : new THREE.Vector3(p[0],0,p[2]).normalize();
+  const gp = new THREE.Vector3(p[0], 0.02, p[2]).addScaledVector(dir, 1.35);
+  return gp;
+}
+function stepTeam(team, dt){
+  const speed = 3.2;
+  team.cats.forEach((c,i)=>{
+    const tx = teamTargetPos(team).clone().add(new THREE.Vector3(c.userData.slotX*0.3,0,0));
+    c.position.x += (tx.x-c.position.x)*Math.min(1, dt*6);
+    c.position.z += (tx.z-c.position.z)*Math.min(1, dt*6);
+    // 跑动摆腿
+    const run = c.userData.legs;
+    const t = performance.now()*0.012 + i*1.7;
+    run[0].rotation.x = Math.sin(t)*0.7;
+    run[1].rotation.x = -Math.sin(t)*0.7;
+    run[2].rotation.x = Math.sin(t+Math.PI)*0.7;
+    run[3].rotation.x = -Math.sin(t+Math.PI)*0.7;
+    // 朝目标方向
+    c.lookAt(new THREE.Vector3(tx.x, c.position.y, tx.z));
+    c.position.y = 0.02 + Math.abs(Math.sin(t))*0.06;
+  });
+  // 判断是否到位
+  const tp = teamTargetPos(team);
+  const c0 = team.cats[0];
+  const near = Math.hypot(tp.x-c0.position.x, tp.z-c0.position.z) < 0.9;
+  if(team.state==="run"){
+    if(near && team.targetKey){ team.state="carry"; team.phase=0; }
+  } else if(team.state==="carry"){
+    team.phase += dt*2.4;
+    if(team.phase >= 1){
+      // 交付旧块：开始沿飞出；取下一块
+      if(team.carryMesh){ team.carryMesh.userData.exitT = 0; team.carryExit = true; }
+      const k = team.targetKey;
+      const m = game.meshes.get(k);
+      if(m){
+        m.userData.carried = true;
+        m.userData.fromPos = m.position.clone();
+        game.grid.delete(k);
+        game.remaining--;
+        team.carryMesh = m;
+        sfxCarry();
+        burstAt(m.position, PAL[team.ch]);
+      }
+      team.targetKey = nextBlockFor(team);
+      team.state = "run";
+      if(!team.targetKey){ team.state="done"; }
+    }
+  }
+  // 顶起动画（carryMesh 悬在猫头顶）
+  if(team.carryExit && team.carryMesh && !team.carryMesh.userData.gone){
+    const cm = team.carryMesh;
+    cm.userData.exitT = (cm.userData.exitT||0) + dt*1.4;
+    cm.position.y += 0.9;
+    cm.position.z += 1.6;
+    cm.rotation.y += dt*3;
+    if(cm.userData.exitT > 1.2){
+      removeBlockMesh(cm);
+      cm.userData.gone = true;
+      team.carryMesh = null;
+      team.carryExit = false;
+    }
+  } else if(team.carryMesh && !team.carryMesh.userData.gone){
+    const cm = team.carryMesh;
+    const holder = team.cats[1];
+    cm.position.copy(holder.position).add(new THREE.Vector3(0,1.9,0.3));
+    cm.rotation.y += dt*4;
+  }
+}
+/* 队解散 */
+function dismissTeam(team){
+  team.cats.forEach(c=>removeBlockMesh(c));
+  removeBlockMesh(team.carryMesh);
+  team.cats.length = 0;
+  team.carryMesh = null;
+}
+function ufoAbsorb(){
+  // UFO 吸走任意剩余方块的 30%
+  const keys = [...game.grid.keys()];
+  const n = Math.ceil(keys.length * 0.3);
+  const ufo = new THREE.Group();
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1.1,16,12,0,Math.PI*2,0,Math.PI/2),
+    new THREE.MeshStandardMaterial({color:0x9fe8ff, roughness:.3, transparent:true, opacity:.85}));
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.8,0.5,24),
+    new THREE.MeshStandardMaterial({color:0x6a8cff, roughness:.4, metalness:.4}));
+  disc.position.y = -0.3;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4,2.2,6,16,1,true),
+    new THREE.MeshBasicMaterial({color:0x9fe8ff, transparent:true, opacity:.25, side:THREE.DoubleSide}));
+  beam.position.y = -3;
+  ufo.add(dome,disc,beam);
+  ufo.position.set(10,12,-10);
+  scene.add(ufo);
+  game.ufo = ufo; game.ufoT = 0;
+  for(let i=0;i<n;i++){
+    const k = keys[i];
+    const m = game.meshes.get(k);
+    if(m){ m.userData.absorb = true; m.userData.absorbDelay = i*0.05; m.userData.absT = 0; }
+  }
+  game.absorbing = n;
+  sfxUfo();
+}
+</script>
+
+<script>
+/* ================= 音效（WebAudio 合成） ================= */
+var AC = null;
+function ac(){
+  if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+  if(AC && AC.state==="suspended") AC.resume();
+  return AC;
+}
+function tone(f, dur, type, vol, slideTo){
+  const c = ac(); if(!c) return;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type||"sine"; o.frequency.value = f;
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, c.currentTime+dur);
+  g.gain.value = vol||0.15;
+  g.gain.exponentialRampToValueAtTime(0.001, c.currentTime+dur);
+  o.connect(g); g.connect(c.destination);
+  o.start(); o.stop(c.currentTime+dur);
+}
+function sfxTap(){ tone(660,0.08,"square",0.12); }
+function sfxCarry(){ tone(880,0.12,"triangle",0.1,1200); }
+function sfxClear(){ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,0.25,"triangle",0.14), i*90)); }
+function sfxUfo(){ tone(300,0.9,"sawtooth",0.08,1400); setTimeout(()=>tone(1400,0.5,"sawtooth",0.06,300),900); }
+function sfxCoin(){ tone(1200,0.1,"square",0.12,1800); }
+
+/* ================= 粒子 ================= */
+var particles = [];
+function burstAt(pos, hex){
+  const N = 14;
+  const geo = new THREE.BufferGeometry();
+  const posA = new Float32Array(N*3);
+  const vels = [];
+  for(let i=0;i<N;i++){
+    posA[i*3]=pos.x; posA[i*3+1]=pos.y+0.5; posA[i*3+2]=pos.z;
+    vels.push(new THREE.Vector3((Math.random()-.5)*3, Math.random()*3+1, (Math.random()-.5)*3));
+  }
+  geo.setAttribute("position", new THREE.BufferAttribute(posA,3));
+  const m = new THREE.MeshBasicMaterial({color:hex||0xffffff, transparent:true});
+  const mesh = new THREE.Points(geo, m);
+  scene.add(mesh);
+  particles.push({mesh, vels, life:0.9, t:0});
+}
+function stepParticles(dt){
+  for(let i=particles.length-1;i>=0;i--){
+    const p = particles[i];
+    p.t += dt;
+    const arr = p.mesh.geometry.attributes.position.array;
+    for(let j=0;j<p.vels.length;j++){
+      p.vels[j].y -= 6*dt;
+      arr[j*3]+=p.vels[j].x*dt; arr[j*3+1]+=p.vels[j].y*dt; arr[j*3+2]+=p.vels[j].z*dt;
+    }
+    p.mesh.geometry.attributes.position.needsUpdate = true;
+    p.mesh.material.opacity = Math.max(0, 1 - p.t/p.life);
+    if(p.t >= p.life){
+      scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.material.dispose();
+      particles.splice(i,1);
+    }
+  }
+}
+</script>
+
+<script>
+/* ================= 主游戏流程 ================= */
+function startLevel(idx){
+  game = {
+    lvIdx:idx, lv:LEVELS[idx],
+    grid:new Map(), meshes:new Map(),
+    teams:[], extraSlots:0, extraSlotsUsed:false,
+    start:performance.now(), remaining:0,
+    absorbing:0, over:false, dead:false,
+    ufo:null, ufoT:0, shake:0
+  };
+  const lv = game.lv;
+  lv.rows.forEach((row,y)=>{
+    const cols = row.length;
+    row.split("").forEach((ch,x)=>{
+      if(ch===".") return;
+      const k = keyOf(x - (cols-1)/2, y, -((lv.rows.length-1)/2));
+      game.grid.set(k, ch);
+      const mesh = new THREE.Mesh(blockGeo, blockMats[ch]);
+      mesh.position.set(+k.split(",")[0], +k.split(",")[1], +k.split(",")[2]);
+      game.meshes.set(k, mesh);
+      addBlockMesh(mesh);
+    });
+  });
+  game.remaining = game.grid.size;
+  fitModel();
+  $("lv-tip").textContent = "💡 "+game.lv.tip;
+  buildSlotsUI();
+  buildTrayUI();
+  refreshHUD();
+  show("ui-game");
+  sfxTap();
+}
+
+function refreshHUD(){
+  $("hud-lv").textContent = "第 "+(game.lvIdx+1)+" 关 · "+game.lv.name;
+  $("hud-cnt").textContent = game.remaining + " 块";
+}
+function show(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("on"));
+  $(id).classList.add("on");
+}
+
+/* ---- 槽位 UI ---- */
+function buildSlotsUI(){
+  var el = $("slots"); el.innerHTML = "";
+  var total = 5 + game.extraSlots;
+  for(var i=0;i<total;i++){
+    var d = document.createElement("div");
+    d.className = "slot" + (i>=5?" extra":"");
+    el.appendChild(d);
+  }
+  updateSlotsUI();
+}
+function updateSlotsUI(){
+  var slots = $("slots").children;
+  for(var i=0;i<slots.length;i++){
+    var t = game.teams[i];
+    var s = slots[i];
+    s.className = "slot" + (i>=5?" extra":"");
+    s.innerHTML = "";
+    if(t){
+      s.classList.add("busy");
+      var st = colorStats(game.grid, t.ch);
+      var stuck = (st.total>0 && st.reachable===0) || (t.state==="run" && !t.targetKey && st.total>0);
+      if(stuck) s.classList.add("stuck");
+      var em = document.createElement("span"); em.textContent = "🐱"; s.appendChild(em);
+      var dot = document.createElement("i"); dot.className="dot"; s.appendChild(dot);
+      s.title = CN[t.ch] || t.ch;
+    } else {
+      s.textContent = "";
+    }
+  }
+}
+
+/* ---- 颜色托盘 ---- */
+function buildTrayUI(){
+  const tray = $("tray"); tray.innerHTML = "";
+  game.lv.colors.forEach(ch=>{
+    const b = document.createElement("button");
+    b.className = "chip";
+    b.style.background = PAL[ch];
+    b.dataset.ch = ch;
+    b.innerHTML = '<span class="n">'+(CN[ch]||ch)+' <i>0</i></span>';
+    b.addEventListener("click", ()=>tapColor(ch));
+    tray.appendChild(b);
+  });
+  refreshTray();
+}
+function refreshTray(){
+  document.querySelectorAll("#tray .chip").forEach(b=>{
+    const ch = b.dataset.ch;
+    const st = colorStats(game.grid, ch);
+    b.querySelector("i").textContent = st.reachable;
+    b.classList.toggle("dead", st.total>0 && st.reachable===0);
+  });
+  updateSlotsUI();
+}
+
+function tapColor(ch){
+  if(game.over || game.dead) return;
+  // 已有该色队伍在跑则忽略
+  if(game.teams.some(t=>t.ch===ch && t.state!=="done")) { sfxTap(); return; }
+  const slotCount = 5 + game.extraSlots;
+  if(game.teams.length >= slotCount){
+    if(checkDeadlock()) return;
+    sfxTap(); return;
+  }
+  const st = colorStats(game.grid, ch);
+  if(st.total===0){ toast("这种颜色已经搬空啦"); return; } // 该色已搬空
+  const team = makeTeam(ch, game.teams.length);
+  team.targetKey = nextBlockFor(team);
+  if(!team.targetKey){ team.state="run"; toast(CN[ch]+"色暂时全被包住，卡槽等待中"); } // 可达为 0，卡槽等待（死局判定见下）
+  game.teams.push(team);
+  sfxTap();
+  updateSlotsUI();
+  checkDeadlock();
+}
+
+/* 死局：槽全满 + 场上仍有方块 + 所有在场队都搬不到任何块 */
+function checkDeadlock(){
+  const slotCount = 5 + game.extraSlots;
+  if(game.teams.length < slotCount) return false;
+  // 场上仍有该队颜色方块、但一块都不可达 → 真卡死
+  const blocked = game.teams.filter(t=>{
+    if(t.state==="done") return false;
+    const st = colorStats(game.grid, t.ch);
+    return st.total>0 && st.reachable===0;
+  });
+  if(blocked.length===slotCount && game.remaining>0 && !game.dead){
+    game.dead = true;
+    $("deadbar").style.display = "block";
+    sfxUfo();
+  }
+  return game.dead;
+}
+
+/** 广告点①：UFO 吸走 30% 剩余 */
+$("b-dead-ad").addEventListener("click", ()=>{
+  AdAdapter.showRewarded("求援广告：UFO 清场救援", ok=>{
+    if(ok){
+      game.dead = false;
+      $("deadbar").style.display = "none";
+      game.teams = game.teams.filter(t=>t.state!=="done");
+      game.teams.forEach(dismissTeam);
+      game.teams = [];
+      ufoAbsorb();
+      buildSlotsUI(); refreshTray(); refreshHUD();
+      toast("UFO 清场中…");
+    }
+  });
+});
+
+/** 广告点②：本关临时 +1 槽 */
+$("hud-ad").addEventListener("click", ()=>{
+  AdAdapter.showRewarded("激励广告：临时 +1 槽位", ok=>{
+    if(ok && !game.extraSlotsUsed){
+      game.extraSlotsUsed = true;
+      game.extraSlots = 1;
+      buildSlotsUI();
+      toast("本关槽位 +1！");
+      if(game.dead){ game.dead=false; $("deadbar").style.display="none"; }
+    }
+  });
+});
+</script>
+
+<script>
+/* ================= 动画循环 ================= */
+var lastT = performance.now();
+function loop(){
+  requestAnimationFrame(loop);
+  const now = performance.now();
+  const dt = Math.min(0.05, (now-lastT)/1000); lastT = now;
+  if(game){
+    // 队伍
+    for(let i=game.teams.length-1;i>=0;i--){
+      const t = game.teams[i];
+      if(t.state==="done"){ dismissTeam(t); game.teams.splice(i,1); continue; }
+      stepTeam(t, dt);
+    }
+    // 被搬走的方块飞出
+    game.meshes.forEach((m,k)=>{
+      if(!game.grid.has(k) && m.userData.carried && m.userData.exitT===undefined){
+        // 已在 stepTeam 里处理
+      }
+      if(m.userData.absorb){
+        m.userData.absorbDelay = Math.max(0,(m.userData.absorbDelay||0)-dt);
+        if(m.userData.absorbDelay===0 && !m.userData.absorbed){
+          m.userData.absorbed = true;
+          m.userData.absT = 0;
+        }
+        if(m.userData.absorbed && !m.userData.gone){
+          m.userData.absT += dt;
+          const u = game.ufo;
+          if(u){
+            m.position.lerp(u.position, Math.min(1, dt*3));
+            m.scale.multiplyScalar(1 - dt*0.8);
+            if(m.position.distanceTo(u.position) < 0.5 || m.userData.absT>3){
+              game.grid.delete(k);
+              game.remaining--;
+              removeBlockMesh(m);
+              m.userData.gone = true;
+              burstAt(m.position, 0x9fe8ff);
+            }
+          }
+        }
+      }
+    });
+    // UFO（由 ufoAbsorb 生成，此处只负责运动与收尾）
+    if(game.ufo){
+      game.ufoT += dt;
+      const target = new THREE.Vector3(0, 7, 0);
+      if(game.ufoT < 1.2){
+        game.ufo.position.lerp(target, Math.min(1, dt*2));
+      } else {
+        game.ufo.rotation.y += dt*4;
+        game.ufo.position.y = 7 + Math.sin(now*0.003)*0.4;
+      }
+      // 吸完就撤
+      let anyAbsorbing = false;
+      game.meshes.forEach(m=>{ if(m.userData.absorbed && !m.userData.gone) anyAbsorbing=true; });
+      if(game.absorbing>0 && !anyAbsorbing){
+        game.absorbing = 0;
+        game.ufo.userData.leaving = true;
+      }
+      if(game.ufo.userData.leaving){
+        game.ufo.position.x += dt*8; game.ufo.position.y += dt*6;
+        if(game.ufo.position.y > 18){
+          scene.remove(game.ufo);
+          game.ufo = null;
+          refreshTray(); refreshHUD();
+        }
+      }
+    }
+    // 搬空过关
+    if(game.remaining<=0 && game.teams.length===0 && !game.over){
+      game.over = true;
+      game._resTime = performance.now()-game.start;
+      // 定星并存档
+      const idx = game.lvIdx;
+      const timeMs = game._resTime;
+      const starBase = [[40,80,150],[70,120,200],[90,150,240],[110,180,280],[90,150,240],[110,180,280],[70,120,200],[110,180,280]][idx] || [80,140,220];
+      const stars = timeMs < starBase[0]*1000 ? 3 : timeMs < starBase[2]*1000 ? 2 : 1;
+      if(!save.clear[idx]) save.clear[idx] = {stars:0};
+      save.clear[idx].stars = Math.max(save.clear[idx].stars, stars);
+      persist();
+      $("hud-cnt").textContent = "0 块";
+      toast("过关啦！");
+      sfxClear();
+      setTimeout(showResult, 600);
+    }
+  }
+  // 粒子
+  stepParticles(dt);
+  // 台座呼吸
+  pedestal.rotation.y += dt*0.05;
+  applyCam();
+  renderer.render(scene, camera);
+}
+loop();
+
+/* ================= 结算（广告点③：金币双倍） ================= */
+function showResult(){
+  const idx = game.lvIdx;
+  const stars = save.clear[idx].stars;
+  const coins = 30 + stars*20;
+  save.coins += coins;
+  game._resDone = false;
+  persist();
+  renderResult(false, coins);
+  sfxClear();
+}
+function renderResult(doubled, coins){
+  const idx = game.lvIdx;
+  const stars = save.clear[idx].stars;
+  $("res-title").textContent = "第 "+(idx+1)+" 关 · 过关啦！";
+  const sEls = $("res-stars"); sEls.innerHTML = "";
+  for(let i=0;i<3;i++){
+    const s = document.createElement("span");
+    s.className = "s"+(i<stars?" on":""); s.textContent="★"; sEls.appendChild(s);
+  }
+  $("res-coin").textContent = "+"+coins;
+  $("res-all").textContent = save.coins;
+  $("res-time").textContent = fmtTime((game._resTime||0)/1000);
+  $("b-res-next").style.display = (idx<LEVELS.length-1)?"block":"none";
+  $("b-res-ad").style.display = (doubled||game._resDone)?"none":"block";
+  show("ui-result");
+}
+$("b-res-ad").addEventListener("click", ()=>{
+  const idx = game.lvIdx;
+  AdAdapter.showRewarded("激励广告：金币双倍", ok=>{
+    if(ok){
+      const stars = save.clear[idx].stars;
+      const extra = 30 + stars*20;
+      save.coins += extra; persist();
+      game._resDone = true;
+      renderResult(true, extra);
+      sfxCoin();
+    }
+  });
+});
+$("b-res-next").addEventListener("click", ()=>{
+  const n = game.lvIdx+1;
+  if(n < LEVELS.length) startLevel(n); else goHome();
+});
+$("b-res-home").addEventListener("click", goHome);
+function goHome(){
+  teardownGame();
+  game = null;
+  refreshCoinsUI();
+  show("ui-home");
+}
+</script>
+
+<script>
+/* ================= 页面导航 / 关卡选择 / 签到 / 图鉴 ================= */
+function refreshCoinsUI(){
+  $("home-coins").textContent = save.coins;
+  $("col-coins").textContent = save.coins;
+}
+function renderSelect(){
+  const grid = $("sel-grid"); grid.innerHTML = "";
+  LEVELS.forEach((lv,i)=>{
+    const unlocked = i===0 || save.clear[i-1];
+    const c = document.createElement("div");
+    c.className = "lv-card" + (unlocked?"":" locked") + (save.clear[i]?" cleared":"");
+    c.innerHTML = '<div class="em">'+(lv.em)+"</div>" +
+      '<div class="nm">'+(i+1)+" · "+lv.name+'</div>' +
+      '<div class="st">'+(save.clear[i]?"⭐".repeat(save.clear[i].stars)+" 已通关": unlocked?"新关卡":"🔒 未解锁")+'</div>' +
+      (unlocked?"":"<div class='lock'>🔒</div>");
+    if(unlocked) c.addEventListener("click", ()=>startLevel(i));
+    grid.appendChild(c);
+  });
+  // 签到状态
+  const today = lastDaily();
+  const done = save.daily[today]===true;
+  const btn = $("b-daily");
+  btn.classList.toggle("done", done);
+  $("daily-tag").textContent = done?"已签":"签";
+  if(save.dailyStreak>0 && !done) $("daily-tag").textContent = "连"+save.dailyStreak;
+}
+$("b-play").addEventListener("click", ()=>{
+  renderSelect(); show("ui-select");
+});
+$("b-sel-back").addEventListener("click", goHome);
+$("b-sel-collect").addEventListener("click", openCollect);
+$("b-sel-reset").addEventListener("click", ()=>{
+  if(confirm("清空所有存档（金币/进度/签到）？")){
+    save = seed(); persist();
+    refreshCoinsUI(); renderSelect();
+    toast("存档已清空");
+  }
+});
+$("b-sel-tutorial").addEventListener("click", ()=>{
+  toast("点下方色块派猫队，只有露在外面的方块搬得走；5 个槽全卡死可看广告求援", 3200);
+});
+$("b-col-back").addEventListener("click", ()=>{ renderSelect(); show("ui-select"); });
+$("b-collect").addEventListener("click", openCollect);
+function openCollect(){
+  const g = $("col-grid"); g.innerHTML = "";
+  LEVELS.forEach(lv=>{
+    const ok = !!save.clear[lv.id-1];
+    const d = document.createElement("div");
+    d.className = "col-card"+(ok?" ok":"");
+    d.innerHTML = '<div class="em">'+lv.em+'</div>' +
+      '<div class="nm">'+lv.name+'</div>' +
+      '<div class="sub">'+(ok?"已收藏":"未解锁 · 通关后收录")+'</div>';
+    g.appendChild(d);
+  });
+  refreshCoinsUI();
+  show("ui-collect");
+}
+/* 每日签到：金币奖励（按连签天数递增，封顶 100） */
+$("b-daily").addEventListener("click", ()=>{
+  const today = lastDaily();
+  if(save.daily[today]){ alert("今天已签过啦～"); return; }
+  // 连签计算：昨天签了则 +1
+  const yday = today-1;
+  save.dailyStreak = save.daily[yday] ? Math.min(7, save.dailyStreak+1) : 1;
+  const reward = 20 + save.dailyStreak*10;
+  save.daily[today] = true;
+  save.coins += reward;
+  persist();
+  refreshCoinsUI(); renderSelect();
+  sfxCoin();
+  alert("签到成功！连续第 "+save.dailyStreak+" 天，获得 "+reward+" 金币");
+});
+/* 游戏页退出 */
+$("b-gm-back").addEventListener("click", ()=>{
+  if(confirm("退出本关？进度不计入")){
+    goHome();
+  }
+});
+function teardownGame(){
+  if(!game) return;
+  game.teams.forEach(dismissTeam);
+  game.meshes.forEach(m=>removeBlockMesh(m));
+  game.teams=[]; game.meshes=new Map();
+  if(game.ufo){ scene.remove(game.ufo); game.ufo=null; }
+  particles.forEach(p=>scene.remove(p.mesh)); particles.length=0;
+  $("deadbar").style.display="none";
+}
+/* 首次点击解锁音频 */
+document.addEventListener("pointerdown", ()=>ac(), {once:true});
+
+/* ================= 启动 ================= */
+refreshCoinsUI();
+show("ui-home");
+resize();
+</script>
+</body>
+</html>
